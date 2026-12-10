@@ -1,26 +1,50 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --night: #0e0f1a;
+  --panel: rgba(20, 21, 34, 0.86);
+  --latte: #c8a27c;
+  --crema: #e07a3f;
+  --oat: #f5ede3;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-night: var(--night);
+  --color-latte: var(--latte);
+  --color-crema: var(--crema);
+  --color-oat: var(--oat);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-fraunces);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--night);
+  color: var(--oat);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+.panel {
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(200, 162, 124, 0.18);
+}
+
+.caffeinate-btn {
+  background: radial-gradient(circle at 30% 30%, #f0a35e, var(--crema) 60%, #a64b1f);
+  box-shadow: 0 0 0 6px rgba(224, 122, 63, 0.18), 0 0 40px rgba(224, 122, 63, 0.55);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 12px rgba(224, 122, 63, 0.08), 0 0 60px rgba(224, 122, 63, 0.75);
+  }
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(14, 15, 26, 0.7) !important;
+  color: #aaa;
+}
+.maplibregl-ctrl-attrib a {
+  color: #ccc !important;
 }
