@@ -473,6 +473,8 @@ export default function CafeApp() {
   const [hideChains, setHideChains] = useState(false);
   const [feedOpen, setFeedOpen] = useState(false);
   const wide = useWide();
+  // A video picked on a cafe's page, playing in the rail in place of the feed until it's closed.
+  const [railVideo, setRailVideo] = useState<{ video: FoundVideo; cafe: Cafe } | null>(null);
   const [sheetUp, setSheetUp] = useState(false);
   // Height in px while the phone sheet is being dragged by its handle; null when it rests at a snap point.
   const [dragH, setDragH] = useState<number | null>(null);
@@ -1614,6 +1616,7 @@ export default function CafeApp() {
               setSelectedId(null);
               setSheetUp(false);
             }}
+            onPlayInRail={wide ? (video) => setRailVideo({ video, cafe: selected }) : undefined}
           />
         ) : (
           <>
@@ -1872,17 +1875,27 @@ export default function CafeApp() {
         className="absolute inset-y-0 right-0 z-10 hidden w-[400px] bg-black text-white xl:block"
         aria-label="TikToks near you"
       >
-        {!wide ? null : railCafes.length > 0 ? (
-          <VideoFeed
-            autoPlayer
-            cafes={railCafes}
-            scores={scores}
-            myVotes={myVotes}
-            onVote={(id) => vote(id, myVotes.get(id) ?? [])}
-            onGo={selectCafe}
+        {wide && railVideo && (
+          <PlayerPanel
+            video={railVideo.video}
+            label={railVideo.cafe.name}
+            onClose={() => setRailVideo(null)}
+            className="absolute inset-0 z-10 bg-black p-4"
           />
+        )}
+        {!wide ? null : railCafes.length > 0 ? (
+          <div className={railVideo ? "hidden" : "h-full"}>
+            <VideoFeed
+              autoPlayer
+              cafes={railCafes}
+              scores={scores}
+              myVotes={myVotes}
+              onVote={(id) => vote(id, myVotes.get(id) ?? [])}
+              onGo={selectCafe}
+            />
+          </div>
         ) : (
-          <p className="grid h-full place-items-center text-sm text-white/60">Finding TikToks near you…</p>
+          !railVideo && <p className="grid h-full place-items-center text-sm text-white/60">Finding TikToks near you…</p>
         )}
       </aside>
 
@@ -2017,6 +2030,8 @@ function CafeDetail(props: {
   onVote: (tags: string[]) => void;
   onUnvote: () => void;
   onClose: () => void;
+  // On wide screens a picked video plays in the rail on the right instead of over the page.
+  onPlayInRail?: (video: FoundVideo) => void;
 }) {
   const { cafe, status, score, myTags } = props;
   const [photos, setPhotos] = useState<Photo[] | null>(null);
@@ -2232,7 +2247,7 @@ function CafeDetail(props: {
           {found && found.length > 0 && (
             <div className="-mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
               {found.map((v) => (
-                <VideoCard key={v.id} video={v} onPlay={() => setPlaying(v)} />
+                <VideoCard key={v.id} video={v} onPlay={() => (props.onPlayInRail ? props.onPlayInRail(v) : setPlaying(v))} />
               ))}
             </div>
           )}
@@ -2323,6 +2338,30 @@ function tiktokPlayerUrl(id: string, muted: boolean) {
 // and never reports anything. Both usually clear within a minute, so the player quietly tries again a couple of
 // times, waiting longer each time, before giving up. A deleted or private video (1001) is reported straight away.
 const RETRY_DELAYS_MS = [2000, 5000];
+
+// One TikTok player at a time: two loading together is what trips TikTok's throttle, and then neither plays.
+// A player someone opened (a cafe's video, the phone feed) claims the slot, and the desktop rail's autoplaying
+// player steps aside until it's closed.
+let playerClaims = 0;
+const claimListeners = new Set<() => void>();
+const onClaimsChange = (listener: () => void) => {
+  claimListeners.add(listener);
+  return () => {
+    claimListeners.delete(listener);
+  };
+};
+const useOtherPlayerOpen = () => useSyncExternalStore(onClaimsChange, () => playerClaims > 0, () => false);
+function useClaimPlayer(claim: boolean) {
+  useEffect(() => {
+    if (!claim) return;
+    playerClaims++;
+    claimListeners.forEach((l) => l());
+    return () => {
+      playerClaims--;
+      claimListeners.forEach((l) => l());
+    };
+  }, [claim]);
+}
 const READY_TIMEOUT_MS = 8000;
 
 // In the app the player is also sandboxed, so nothing inside it can send people out to the TikTok app.
@@ -2331,12 +2370,16 @@ function TikTokPlayer({
   muted,
   className,
   onFail,
+  claim = true,
 }: {
   video: FoundVideo;
   muted: boolean;
   className?: string;
   onFail: (gone: boolean) => void;
+  // False for the desktop rail's autoplaying player, which gives way to any other.
+  claim?: boolean;
 }) {
+  useClaimPlayer(claim);
   const frame = useRef<HTMLIFrameElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [waiting, setWaiting] = useState(false);
@@ -2404,7 +2447,18 @@ function TikTokPlayer({
   );
 }
 
-function PlayerModal({ video, onClose }: { video: FoundVideo; onClose: () => void }) {
+// A video someone picked, with Close and "Open in TikTok". Shown in the desktop rail, or full screen on phones.
+function PlayerPanel({
+  video,
+  label,
+  onClose,
+  className,
+}: {
+  video: FoundVideo;
+  label?: string;
+  onClose: () => void;
+  className?: string;
+}) {
   const [failed, setFailed] = useState<"gone" | "error" | null>(null);
   const fail = useCallback((gone: boolean) => setFailed(gone ? "gone" : "error"), []);
   useEffect(() => {
@@ -2413,36 +2467,44 @@ function PlayerModal({ video, onClose }: { video: FoundVideo; onClose: () => voi
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/90 p-4" onClick={onClose}>
-      <div className="flex h-full max-h-[760px] w-full max-w-[400px] flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between text-white">
-          <button onClick={onClose} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink">
-            ✕ Close
-          </button>
-          <a
-            href={video.url}
-            target="_blank"
-            rel="noreferrer"
-            onClick={openInApp}
-            className="text-sm font-semibold underline"
-          >
-            Open in TikTok ↗
-          </a>
-        </div>
-        {failed ? (
-          <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-2xl bg-black">
-            <VideoPreview video={video} playing />
-            <PlayerFailed video={video} gone={failed === "gone"} onRetry={() => setFailed(null)} />
-          </div>
-        ) : (
-          <TikTokPlayer
-            video={video}
-            muted={false}
-            onFail={fail}
-            className="min-h-0 w-full flex-1 rounded-2xl bg-black"
-          />
-        )}
+    <div className={`flex flex-col ${className ?? ""}`} onClick={(e) => e.stopPropagation()}>
+      <div className="mb-3 flex items-center justify-between gap-3 text-white">
+        <button onClick={onClose} className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink">
+          ✕ Close
+        </button>
+        {label && <p className="min-w-0 truncate font-display text-lg font-bold tracking-tight">{label}</p>}
+        <a
+          href={video.url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={openInApp}
+          className="shrink-0 text-sm font-semibold underline"
+        >
+          Open in TikTok ↗
+        </a>
       </div>
+      {failed ? (
+        <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-2xl bg-black">
+          <VideoPreview video={video} playing />
+          <PlayerFailed video={video} gone={failed === "gone"} onRetry={() => setFailed(null)} />
+        </div>
+      ) : (
+        <TikTokPlayer
+          key={video.id}
+          video={video}
+          muted={false}
+          onFail={fail}
+          className="min-h-0 w-full flex-1 rounded-2xl bg-black"
+        />
+      )}
+    </div>
+  );
+}
+
+function PlayerModal({ video, onClose }: { video: FoundVideo; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/90 p-4" onClick={onClose}>
+      <PlayerPanel video={video} onClose={onClose} className="h-full max-h-[760px] w-full max-w-[400px]" />
     </div>
   );
 }
@@ -2604,6 +2666,9 @@ function VideoFeed(props: {
     const t = setTimeout(() => setSettled(active), 700);
     return () => clearTimeout(t);
   }, [active]);
+  // The rail shows the preview clip instead of TikTok's player while someone has another video open.
+  const otherPlayerOpen = useOtherPlayerOpen();
+  const railPlays = !!props.autoPlayer && !otherPlayerOpen;
   const scroller = useRef<HTMLDivElement>(null);
   const { cafes } = props;
 
@@ -2733,11 +2798,12 @@ function VideoFeed(props: {
             <div className="relative h-full w-full max-w-[min(100%,56.25dvh)] pt-24">
               {index === active &&
               !failed.has(video.id) &&
-              ((props.autoPlayer && failed.size === 0 && settled === index) || playing === video.id) ? (
+              ((railPlays && failed.size === 0 && settled === index) || (playing === video.id && (!props.autoPlayer || railPlays))) ? (
                 <TikTokPlayer
                   video={video}
                   muted={!!props.autoPlayer}
                   onFail={(gone) => fail(video.id, gone)}
+                  claim={!props.autoPlayer}
                   className="h-full w-full"
                 />
               ) : (
