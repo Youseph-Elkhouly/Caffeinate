@@ -46,8 +46,8 @@ export function cafeStatus(value: string | null, now = new Date()): { status: St
 }
 
 export const STATUS_COLORS: Record<Status, string> = {
-  open: "#3DDC84",
-  closing: "#FFC83D",
-  closed: "#FF4D4D",
-  unknown: "#8C8C99",
+  open: "#1F8A4C",
+  closing: "#C98A00",
+  closed: "#A3A29B",
+  unknown: "#CFCEC7",
 };

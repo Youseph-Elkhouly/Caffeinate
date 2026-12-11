@@ -1,5 +1,11 @@
-// Live Google Places photos for a cafe. Images are never stored, per Google's terms.
+// Live Google Places photos and reviews for a cafe. Nothing is stored, per Google's terms.
 type PlacePhoto = { name: string; authorAttributions?: { displayName: string; uri: string }[] };
+type PlaceReview = {
+  rating?: number;
+  text?: { text: string };
+  relativePublishTimeDescription?: string;
+  authorAttribution?: { displayName: string; uri: string; photoUri?: string };
+};
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -8,7 +14,7 @@ export async function GET(request: Request) {
   const lng = Number(searchParams.get("lng"));
   const key = process.env.GOOGLE_MAPS_API_KEY;
   if (!name || !key || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return Response.json({ photos: [], mapsUri: null });
+    return Response.json({ photos: [], reviews: [], mapsUri: null });
   }
 
   const search = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -16,7 +22,7 @@ export async function GET(request: Request) {
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": "places.id,places.photos,places.googleMapsUri",
+      "X-Goog-FieldMask": "places.id,places.photos,places.googleMapsUri,places.reviews",
     },
     body: JSON.stringify({
       textQuery: `${name} Toronto`,
@@ -41,7 +47,20 @@ export async function GET(request: Request) {
   );
 
   return Response.json(
-    { photos: resolved.filter((p) => p.url), mapsUri: place?.googleMapsUri ?? null },
+    {
+      photos: resolved.filter((p) => p.url),
+      reviews: ((place?.reviews ?? []) as PlaceReview[])
+        .filter((r) => r.text?.text)
+        .map((r) => ({
+          text: r.text!.text,
+          rating: r.rating ?? null,
+          when: r.relativePublishTimeDescription ?? null,
+          author: r.authorAttribution?.displayName ?? "Google user",
+          authorUri: r.authorAttribution?.uri ?? null,
+          authorPhoto: r.authorAttribution?.photoUri ?? null,
+        })),
+      mapsUri: place?.googleMapsUri ?? null,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

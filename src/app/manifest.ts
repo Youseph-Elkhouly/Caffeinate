@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Caffeinate",
     short_name: "Caffeinate",
-    description: "Toronto's live cafe leaderboard. One tap finds the best coffee near you, ranked by real votes.",
-    start_url: "/?caffeinate=1",
+    description: "The best cafe near you right now, ranked by live votes from Toronto.",
+    start_url: "/",
     display: "standalone",
-    background_color: "#0E0F1A",
-    theme_color: "#0E0F1A",
+    background_color: "#FFFFFF",
+    theme_color: "#FFFFFF",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };
 }
