@@ -9,7 +9,7 @@ export default function Privacy() {
   return (
     <DocPage title="Privacy policy" updated="December 10, 2026">
       <p>
-        Caffeinate shows Toronto cafes near you, ranked by live votes. It has no ads, does not track you across other apps
+        Caffeinate shows cafes near you anywhere in Canada, ranked by live votes. It has no ads, does not track you across other apps
         or websites, and never sells data. This page covers the Caffeinate app for iPhone and the website at caffeinate.live.
       </p>
 
@@ -59,7 +59,7 @@ export default function Privacy() {
       <h2>Your choices</h2>
       <ul>
         <li>Undo any vote in the app at any time; it is deleted right away.</li>
-        <li>Turn off location access in iOS Settings. Caffeinate still works and shows downtown Toronto or your approximate area.</li>
+        <li>Turn off location access in iOS Settings. Caffeinate still works and shows your approximate area.</li>
         <li>
           To delete your anonymous ID and every vote linked to it, <a href={ISSUES}>open a request</a>. We delete it within 30
           days.

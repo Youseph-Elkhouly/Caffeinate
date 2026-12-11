@@ -70,3 +70,24 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.cafe_videos;
 exception when duplicate_object then null; end $$;
+
+-- Canada-wide: each cafe knows its city, the app loads cafes by area, and name search runs in the database.
+alter table public.cafes add column if not exists city text;
+alter table public.cafes add column if not exists province text;
+create index if not exists cafes_lat_lng on public.cafes (lat, lng);
+create extension if not exists pg_trgm with schema extensions;
+create index if not exists cafes_name_trgm on public.cafes using gin (name extensions.gin_trgm_ops);
+
+-- Name search, closest first. Used by the search box, which can find a cafe anywhere in Canada.
+drop function if exists public.search_cafes(text, double precision, double precision);
+create or replace function public.search_cafes(q text, at_lat double precision, at_lng double precision)
+returns setof public.cafes
+language sql stable
+set search_path = public, extensions
+as $$
+  select c.* from public.cafes c
+  where c.name ilike '%' || q || '%'
+  order by (c.lat - at_lat) ^ 2 + ((c.lng - at_lng) * cos(radians(at_lat))) ^ 2
+  limit 15;
+$$;
+grant execute on function public.search_cafes(text, double precision, double precision) to anon, authenticated;

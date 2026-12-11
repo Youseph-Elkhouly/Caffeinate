@@ -18,7 +18,7 @@ const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
 // Words too common in cafe names to tell one cafe from another.
 const GENERIC = new Set(["cafe", "coffee", "espresso", "bar", "the", "and", "roasters", "co", "shop", "house", "tea"]);
 // A one-word name ("Deco", "Higher") is easy to match by accident, so the video must also be about a cafe
-// in Toronto.
+// in the cafe's city.
 const CAFE_WORDS = new Set(["cafe", "cafes", "coffee", "espresso", "latte", "matcha", "bakery", "brunch", "tea", "barista", "croissant"]);
 const STREET_WORDS =new Set(["street", "avenue", "road", "west", "east", "north", "south", "st", "ave", "rd"]);
 const words = (s: string) =>
@@ -103,9 +103,17 @@ async function resolve(link: string) {
 // comes with Google's thumbnail and, often, a short preview clip. Failures throw.
 // `thorough` runs both query wordings for every cafe (the bulk scrape); otherwise the second wording only
 // runs when the first finds nothing, since each search costs a credit.
-export async function findTikToks(name: string, street: string | null, key: string, thorough = false): Promise<FoundVideo[]> {
+export async function findTikToks(
+  name: string,
+  street: string | null,
+  key: string,
+  thorough = false,
+  city: string | null = null,
+): Promise<FoundVideo[]> {
+  const place = city || "Toronto";
   // Serper's free plan rejects quotes and site:, so the queries stay plain.
-  const q = `${name} ${street ?? ""} toronto`.replace(/\s+/g, " ").trim();
+  const q = `${name} ${street ?? ""} ${place}`.replace(/\s+/g, " ").trim();
+  const cityWords = words(place);
 
   // Keep hits that actually mention the cafe, so a common name doesn't pull in some other place.
   // For a chain, a hit must also name this location's street, or it could be any of hundreds of stores.
@@ -123,7 +131,7 @@ export async function findTikToks(name: string, street: string | null, key: stri
       ` ${list.join(" ")} `.includes(lead) &&
       required.every((w) => text.has(w)) &&
       (!streetWord || text.has(streetWord)) &&
-      (required.length > 1 || (text.has("toronto") && [...CAFE_WORDS].some((w) => text.has(w))))
+      (required.length > 1 || (cityWords.every((w) => text.has(w)) && [...CAFE_WORDS].some((w) => text.has(w))))
     );
   };
 

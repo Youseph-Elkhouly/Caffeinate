@@ -13,8 +13,8 @@ export function storedTikToks(cafeId: string): FoundVideo[] | null {
 
 // Live search for cafes the scrape hasn't covered (added since it ran). Cached for a day per cafe; failures
 // throw so they are never cached.
-export async function searchTikToks(name: string, street: string | null, key: string): Promise<FoundVideo[]> {
+export async function searchTikToks(name: string, street: string | null, city: string | null, key: string): Promise<FoundVideo[]> {
   "use cache";
   cacheLife("days");
-  return findTikToks(name, street, key);
+  return findTikToks(name, street, key, false, city);
 }

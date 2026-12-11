@@ -1,4 +1,4 @@
-// Searches TikTok (through Serper) for every cafe in Supabase and saves the results to src/data/tiktoks.json,
+// Searches TikTok (through Serper) for every cafe in Supabase, by name and city, and saves the results to src/data/tiktoks.json,
 // which the app serves instead of searching live. Safe to stop and re-run: cafes already in the file are skipped.
 // Usage: node scripts/scrape-tiktoks.mjs [--limit N]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ const limit = limitArg > 0 ? Number(process.argv[limitArg + 1]) : Infinity;
 async function loadCafes() {
   const all = [];
   for (let from = 0; ; from += 1000) {
-    const res = await fetch(`${url}/rest/v1/cafes?select=id,name,address,brand&order=id&offset=${from}&limit=1000`, {
+    const res = await fetch(`${url}/rest/v1/cafes?select=id,name,address,brand,city&order=id&offset=${from}&limit=1000`, {
       headers: { apikey: anon },
     });
     if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
@@ -48,7 +48,7 @@ let found = 0;
 let stop = false;
 async function work(cafe) {
   try {
-    const videos = await findTikToks(cafe.name, null, key, true);
+    const videos = await findTikToks(cafe.name, null, key, true, cafe.city);
     results[cafe.id] = videos;
     if (videos.length) found++;
   } catch (e) {

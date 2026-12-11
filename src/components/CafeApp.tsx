@@ -20,6 +20,8 @@ type Cafe = {
   website: string | null;
   brand: string | null;
   internet_access: string | null;
+  city: string | null;
+  province: string | null;
 };
 type Score = { cafe_id: number; votes: number; votes_24h: number; laptop: number; business: number; quiet: number; date: number };
 type Photo = { url: string; authors: { name: string; uri: string }[] };
@@ -38,14 +40,16 @@ type VibeKey = "laptop" | "business" | "quiet" | "date";
 type LatLng = { lat: number; lng: number };
 type Located = { loc: LatLng; source: "precise" | "approx" | "default"; city?: string | null };
 
+// Where the map opens for visitors outside Canada, or before we know where they are.
 const VENUE = { lat: 43.6489, lng: -79.3953 };
+const inCanada = ({ lat, lng }: LatLng) => lat > 41.6 && lat < 83.2 && lng > -141.1 && lng < -52.5;
 const VIBES: { key: VibeKey; label: string }[] = [
   { key: "laptop", label: "Laptop-friendly" },
   { key: "quiet", label: "Quiet" },
   { key: "business", label: "Meetings" },
   { key: "date", label: "Date spot" },
 ];
-// "Near you" lists every cafe; rows are added in pages as you scroll so 1,600 rows don't render at once.
+// "Near you" lists every loaded cafe; rows are added in pages as you scroll so thousands don't render at once.
 const NEAR_PAGE = 60;
 // The feed opens with this many different cafes before any cafe repeats.
 const FEED_DISTINCT_CAFES = 10;
@@ -67,12 +71,23 @@ function walk(km: number) {
   return `${m < 1000 ? `${m} m` : `${km.toFixed(1)} km`} · ${mins} min walk`;
 }
 
-async function loadCafes() {
+const CAFE_FIELDS = "id,name,lat,lng,address,opening_hours,website,brand,internet_access,city,province";
+// Canada has tens of thousands of cafes, so the app loads the area around a point (about 40 km each way)
+// and adds more areas as the map moves.
+const AREA_KM = 40;
+async function loadCafesAround({ lat, lng }: LatLng) {
+  const dLat = AREA_KM / 111;
+  const dLng = AREA_KM / (111 * Math.cos((lat * Math.PI) / 180));
   const all: Cafe[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from("cafes")
-      .select("id,name,lat,lng,address,opening_hours,website,brand,internet_access")
+      .select(CAFE_FIELDS)
+      .gte("lat", lat - dLat)
+      .lte("lat", lat + dLat)
+      .gte("lng", lng - dLng)
+      .lte("lng", lng + dLng)
+      .order("id")
       .range(from, from + 999);
     if (error) throw error;
     all.push(...(data as Cafe[]));
@@ -82,7 +97,7 @@ async function loadCafes() {
 }
 
 // TikToks about a cafe, found by the server through Google's video results.
-// Names that repeat across Toronto are chains, even when OpenStreetMap has no brand tag for them.
+// Names that repeat nearby are chains, even when OpenStreetMap has no brand tag for them.
 const chainNames = new Set<string>();
 function noteChains(cafes: Cafe[]) {
   const counts = new Map<string, number>();
@@ -95,7 +110,8 @@ async function fetchVideos(cafe: Cafe): Promise<{ videos: FoundVideo[]; reason?:
   // A chain's videos must name this location's street; with no address on file there is nothing to match.
   if (isChain && !cafe.address) return { videos: [] };
   const street = isChain ? cafe.address!.replace(/^[\d\s-]+/, "") : "";
-  const res = await fetch(`/api/tiktok/search?id=${cafe.id}&name=${encodeURIComponent(cafe.name)}&street=${encodeURIComponent(street)}`);
+  const params = new URLSearchParams({ id: String(cafe.id), name: cafe.name, street, city: cafe.city ?? "" });
+  const res = await fetch(`/api/tiktok/search?${params}`);
   return res.json();
 }
 
@@ -104,7 +120,7 @@ const normalize = (s: string) =>
 
 const isDesktop = () => window.matchMedia("(min-width: 768px)").matches;
 const mapPadding = () =>
-  isDesktop() ? { top: 40, bottom: 40, left: 40, right: 40 } : { top: 40, bottom: window.innerHeight * 0.52, left: 20, right: 20 };
+  isDesktop() ? { top: 40, bottom: 40, left: 40, right: 40 } : { top: 90, bottom: window.innerHeight * 0.52, left: 20, right: 20 };
 
 export default function CafeApp() {
   const mapEl = useRef<HTMLDivElement>(null);
@@ -145,14 +161,31 @@ export default function CafeApp() {
     if (data) setScores(new Map((data as Score[]).map((s) => [s.cafe_id, s])));
   }, []);
 
+  // Adds cafes to the ones already loaded, replacing any with the same id.
+  const addCafes = useCallback((more: Cafe[]) => {
+    if (!more.length) return;
+    setCafes((prev) => {
+      const byId = new Map(prev.map((c) => [c.id, c]));
+      for (const c of more) byId.set(c.id, c);
+      const all = [...byId.values()];
+      noteChains(all);
+      return all;
+    });
+  }, []);
+
+  // Loads the cafes around a point, unless an area already loaded covers it.
+  const loadedAreas = useRef<LatLng[]>([]);
+  const loadArea = useCallback(
+    (at: LatLng) => {
+      if (loadedAreas.current.some((a) => distanceKm(a, at) < AREA_KM / 2)) return;
+      loadedAreas.current.push(at);
+      loadCafesAround(at).then(addCafes).catch(console.error);
+    },
+    [addCafes],
+  );
+
   // Data, anonymous auth and live updates.
   useEffect(() => {
-    loadCafes()
-      .then((all) => {
-        noteChains(all);
-        setCafes(all);
-      })
-      .catch(console.error);
     refreshScores();
 
     (async () => {
@@ -197,8 +230,8 @@ export default function CafeApp() {
   useEffect(() => {
     let precise = false;
     const place = (next: Located) => {
-      // Outside the GTA? Show downtown Toronto so the list is never empty.
-      if (next.source !== "default" && distanceKm(next.loc, VENUE) > 40) next = { loc: VENUE, source: "default" };
+      // Outside Canada? Show downtown Toronto so the list is never empty.
+      if (next.source !== "default" && !inCanada(next.loc)) next = { loc: VENUE, source: "default" };
       setLocated((cur) => (cur?.source === "precise" && next.source !== "precise" ? cur : next));
     };
     fetch("/api/locate")
@@ -215,6 +248,10 @@ export default function CafeApp() {
       stopWatching();
     };
   }, []);
+
+  useEffect(() => {
+    if (userLoc) loadArea(userLoc);
+  }, [userLoc, loadArea]);
 
   const visible = useMemo(
     () =>
@@ -238,13 +275,23 @@ export default function CafeApp() {
     [scores, vibe],
   );
 
+  // The visitor's city: the most common city among the 50 cafes closest to them. The top 10 is for that city.
+  const areaCity = useMemo(() => {
+    if (!userLoc) return null;
+    const counts = new Map<string, number>();
+    for (const c of [...cafes].sort((a, b) => distanceKm(userLoc, a) - distanceKm(userLoc, b)).slice(0, 50))
+      if (c.city) counts.set(c.city, (counts.get(c.city) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  }, [cafes, userLoc]);
+
   const leaderboard = useMemo(
     () =>
       visible
+        .filter((c) => (areaCity ? c.city === areaCity : userLoc && distanceKm(userLoc, c) < AREA_KM))
         .filter((c) => (vibe ? (scores.get(c.id)?.[vibe] ?? 0) > 0 : (scores.get(c.id)?.votes ?? 0) > 0))
         .sort((a, b) => rankScore(b.id) - rankScore(a.id))
         .slice(0, 10),
-    [visible, scores, vibe, rankScore],
+    [visible, scores, vibe, rankScore, areaCity, userLoc],
   );
   const rankOf = useMemo(() => new Map(leaderboard.map((c, i) => [c.id, i + 1])), [leaderboard]);
 
@@ -267,20 +314,28 @@ export default function CafeApp() {
     return () => io.disconnect();
   }, [nearShown, nearby.length, tab]);
 
-  // Name search over every cafe, closest first.
-  const searchResults = useMemo(() => {
-    const terms = normalize(query).split(/\s+/).filter(Boolean);
-    if (terms.join("").length < 2) return null;
+  // Name search across Canada, closest first, run in the database a moment after typing stops.
+  const [searchHits, setSearchHits] = useState<Cafe[] | null>(null);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setSearchHits(null);
+      return;
+    }
     const from = userLoc ?? VENUE;
-    return cafes
-      .filter((c) => {
-        const name = normalize(c.name);
-        return terms.every((t) => name.includes(t));
-      })
-      .map((c) => ({ c, d: distanceKm(from, c) }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 15);
-  }, [query, cafes, userLoc]);
+    const t = setTimeout(async () => {
+      const { data } = await supabase.rpc("search_cafes", { q, at_lat: from.lat, at_lng: from.lng });
+      const hits = (data ?? []) as Cafe[];
+      addCafes(hits);
+      setSearchHits(hits);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, userLoc, addCafes]);
+  const searchResults = useMemo(() => {
+    if (!searchHits) return null;
+    const from = userLoc ?? VENUE;
+    return searchHits.map((c) => ({ c, d: distanceKm(from, c) }));
+  }, [searchHits, userLoc]);
 
   // Map setup.
   useEffect(() => {
@@ -397,6 +452,21 @@ export default function CafeApp() {
     });
   }, [mapReady, visible, scores, statusById]);
 
+  // Panning to another city loads its cafes once the map is zoomed in far enough to show them.
+  useEffect(() => {
+    const m = map.current;
+    if (!mapReady || !m) return;
+    const onMove = () => {
+      if (m.getZoom() < 10) return;
+      const c = m.getCenter();
+      loadArea({ lat: c.lat, lng: c.lng });
+    };
+    m.on("moveend", onMove);
+    return () => {
+      m.off("moveend", onMove);
+    };
+  }, [mapReady, loadArea]);
+
   useEffect(() => {
     if (mapReady) map.current?.setFilter("cafe-selected", ["==", ["get", "id"], selectedId ?? -1]);
   }, [mapReady, selectedId]);
@@ -466,8 +536,21 @@ export default function CafeApp() {
     if (openedShared.current || !mapReady || !cafes.length) return;
     openedShared.current = true;
     const id = Number(new URLSearchParams(window.location.search).get("cafe"));
+    if (!id) return;
     if (cafeById.has(id)) selectCafe(id);
-  }, [mapReady, cafes, cafeById, selectCafe]);
+    else
+      supabase
+        .from("cafes")
+        .select(CAFE_FIELDS)
+        .eq("id", id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          addCafes([data as Cafe]);
+          setSelectedId(id);
+          map.current?.flyTo({ center: [data.lng, data.lat], zoom: 16.2, padding: mapPadding(), essential: true });
+        });
+  }, [mapReady, cafes, cafeById, selectCafe, addCafes]);
 
   const recentre = () => {
     if (userLoc) map.current?.flyTo({ center: [userLoc.lng, userLoc.lat], zoom: 15.2, padding: mapPadding(), essential: true });
@@ -550,12 +633,43 @@ export default function CafeApp() {
         onClick={recentre}
         disabled={!userLoc}
         aria-label="Centre map on your location"
-        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-10 grid h-11 w-11 xl:right-[416px] place-items-center rounded-full bg-paper shadow-md ring-1 ring-line disabled:opacity-40"
+        className="absolute right-4 top-4 z-10 hidden h-11 w-11 place-items-center rounded-full bg-paper shadow-md ring-1 ring-line disabled:opacity-40 md:grid xl:right-[416px]"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
           <path d="M3 11l18-8-8 18-2-8-8-2z" strokeLinejoin="round" />
         </svg>
       </button>
+
+      {/* Phones: logo, search and videos float over the map, like a maps app, so the sheet is all cafes. */}
+      <div className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex items-center gap-2 md:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-paper py-1.5 pl-2 pr-3 shadow-[0_4px_20px_rgba(0,0,0,0.14)] ring-1 ring-line">
+          <Logo className="h-8 w-8" />
+          {/* 16px text, or iOS zooms the page in when the field gets focus. Opening the sheet keeps results
+              above the keyboard. */}
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => {
+              setSelectedId(null);
+              setSheetUp(true);
+            }}
+            placeholder="Find the best coffee near you"
+            aria-label="Search cafes by name"
+            enterKeyHint="search"
+            className="min-w-0 flex-1 bg-transparent py-1.5 text-base outline-none placeholder:text-ink-2"
+          />
+        </div>
+        <button
+          onClick={openFeed}
+          aria-label="Watch TikToks near you"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_4px_20px_rgba(0,0,0,0.2)]"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </button>
+      </div>
 
       <aside
         className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-3xl bg-paper shadow-[0_-8px_30px_rgba(0,0,0,0.12)] transition-[height] duration-300 md:inset-y-0 md:left-0 md:right-auto md:h-full md:w-[440px] md:rounded-none md:border-r md:border-line md:shadow-none ${
@@ -563,6 +677,17 @@ export default function CafeApp() {
         }`}
         style={dragH != null ? { height: dragH, transition: "none" } : undefined}
       >
+        {/* Phones: the locate button rides just above the sheet, within thumb reach. */}
+        <button
+          onClick={recentre}
+          disabled={!userLoc}
+          aria-label="Centre map on your location"
+          className="absolute -top-14 right-3 grid h-11 w-11 place-items-center rounded-full bg-paper shadow-md ring-1 ring-line disabled:opacity-40 md:hidden"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+          <path d="M3 11l18-8-8 18-2-8-8-2z" strokeLinejoin="round" />
+        </svg>
+        </button>
         <button
           {...sheetHandle}
           aria-label={sheetUp ? "Shrink panel" : "Expand panel"}
@@ -578,6 +703,7 @@ export default function CafeApp() {
             status={statusById.get(selected.id)!}
             score={scores.get(selected.id)}
             rank={rankOf.get(selected.id)}
+            rankArea={areaCity}
             myTags={myVotes.get(selected.id)}
             canVote={!!userId}
             authError={authError}
@@ -589,7 +715,7 @@ export default function CafeApp() {
         ) : (
           <>
             <header className="shrink-0 px-5 md:pt-6">
-              <div className="flex items-center justify-between gap-3">
+              <div className="hidden items-center justify-between gap-3 md:flex">
                 <p className="flex items-center gap-1.5 font-display text-[1.3rem] font-extrabold leading-none tracking-[-0.04em]">
                   <Logo className="h-7 w-7" />
                   caffeinate
@@ -598,19 +724,17 @@ export default function CafeApp() {
                   Watch videos
                 </button>
               </div>
-              <h1 className="mt-3 font-display text-[1.7rem] font-bold leading-[1.02] tracking-[-0.035em] md:mt-6 md:text-[2.15rem]">
+              <h1 className="sr-only md:not-sr-only md:mt-6 md:block md:font-display md:text-[2.15rem] md:font-bold md:leading-[1.02] md:tracking-[-0.035em]">
                 Find the best coffee near you, <span className="text-red">for you.</span>
               </h1>
-              <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-sm text-ink-2">
+              <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-ink-2 md:mt-2">
                 <span className={`h-2 w-2 rounded-full ${located ? "bg-[#2563eb]" : "animate-pulse bg-line"}`} />
                 {placeLabel}
                 {located?.source === "approx" && <span className="text-ink-2/70">· approximate</span>}
                 <span className="text-ink-2/70">· ranked by live votes</span>
               </p>
 
-              <div className="relative mt-3 md:mt-4">
-                {/* 16px text, or iOS zooms the page in when the field gets focus. Opening the sheet keeps
-                    results above the keyboard. */}
+              <div className="relative mt-4 hidden md:block">
                 <input
                   type="search"
                   value={query}
@@ -619,7 +743,7 @@ export default function CafeApp() {
                   placeholder="Search cafes by name"
                   aria-label="Search cafes by name"
                   enterKeyHint="search"
-                  className="w-full rounded-xl border border-line bg-mist px-4 py-2.5 text-base outline-none md:text-[15px] placeholder:text-ink-2 focus:border-ink focus:bg-paper"
+                  className="w-full rounded-xl border border-line bg-mist px-4 py-2.5 text-[15px] outline-none placeholder:text-ink-2 focus:border-ink focus:bg-paper"
                 />
               </div>
 
@@ -646,7 +770,7 @@ export default function CafeApp() {
                 {(
                   [
                     ["near", "Near you"],
-                    ["top", "Toronto top 10"],
+                    ["top", `${areaCity ?? "Local"} top 10`],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -771,6 +895,7 @@ export default function CafeApp() {
       <aside className="absolute inset-y-0 right-0 z-10 hidden w-[400px] bg-black text-white xl:block" aria-label="TikToks near you">
         {railCafes.length > 0 ? (
           <VideoFeed
+            autoPlayer
             cafes={railCafes}
             scores={scores}
             myVotes={myVotes}
@@ -886,6 +1011,7 @@ function CafeDetail(props: {
   status: { status: Status; label: string };
   score?: Score;
   rank?: number;
+  rankArea: string | null;
   myTags?: string[];
   canVote: boolean;
   authError: string | null;
@@ -941,7 +1067,7 @@ function CafeDetail(props: {
         <button onClick={props.onClose} className="chip font-medium">
           ← Back
         </button>
-        {props.rank && <span className="route">#{props.rank} in Toronto</span>}
+        {props.rank && <span className="route">#{props.rank}{props.rankArea ? ` in ${props.rankArea}` : " near you"}</span>}
       </div>
 
       <div className="relative mx-5 aspect-[2/1] overflow-hidden md:aspect-[16/10] rounded-2xl bg-mist">
@@ -1007,7 +1133,7 @@ function CafeDetail(props: {
             )}
             <button
               onClick={() =>
-                share(cafe.name, `${cafe.name} on Caffeinate: Toronto cafes ranked by live votes`, `https://caffeinate.live/?cafe=${cafe.id}`)
+                share(cafe.name, `${cafe.name} on Caffeinate: cafes ranked by live votes`, `https://caffeinate.live/?cafe=${cafe.id}`)
               }
               className="chip font-medium"
             >
@@ -1204,9 +1330,14 @@ function VideoFeed(props: {
   onVote: (cafeId: number) => void;
   onGo: (cafeId: number) => void;
   headerTop?: string;
+  // The desktop rail plays TikTok's player on its own. Phones show Google's preview clip and load TikTok's
+  // player only on a tap: TikTok rate-limits its player per connection and then shows an "open the app"
+  // screen instead of the video.
+  autoPlayer?: boolean;
 }) {
   const [items, setItems] = useState<{ video: FoundVideo; cafe: Cafe }[] | null>(null);
   const [active, setActive] = useState(0);
+  const [playing, setPlaying] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const { cafes } = props;
 
@@ -1216,7 +1347,11 @@ function VideoFeed(props: {
     if (!root) return;
     const io = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.index));
+        for (const e of entries)
+          if (e.isIntersecting) {
+            setActive(Number((e.target as HTMLElement).dataset.index));
+            setPlaying(null);
+          }
       },
       { root, threshold: 0.6 },
     );
@@ -1286,12 +1421,50 @@ function VideoFeed(props: {
               <img src={video.thumb} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" referrerPolicy="no-referrer" />
             )}
             <div className="relative h-full w-full max-w-[min(100%,56.25dvh)] pt-24">
-              {index === active ? (
-                <TikTokPlayer video={video} muted className="h-full w-full" />
-              ) : video.preview ? (
-                <video src={video.preview} poster={video.thumb ?? undefined} className="h-full w-full object-cover" muted loop playsInline />
+              {index === active && (props.autoPlayer || playing === video.id) ? (
+                <TikTokPlayer video={video} muted={!!props.autoPlayer} className="h-full w-full" />
               ) : (
-                video.thumb && <img src={video.thumb} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+                <>
+                  {video.preview ? (
+                    <video
+                      src={video.preview}
+                      poster={video.thumb ?? undefined}
+                      className="h-full w-full object-cover"
+                      autoPlay={index === active}
+                      muted
+                      loop
+                      playsInline
+                    />
+                  ) : video.thumb ? (
+                    <img src={video.thumb} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center px-8 text-center">
+                      <p className="font-display text-2xl font-bold leading-tight tracking-tight">{video.title ?? `@${video.author}`}</p>
+                    </div>
+                  )}
+                  <button
+                    onClick={() => setPlaying(video.id)}
+                    aria-label={`Play this TikTok by @${video.author}`}
+                    className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ink shadow-lg"
+                  >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  </button>
+                  <a
+                    href={video.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Open in TikTok ↗
+                  </a>
+                  {video.title && (
+                    <p className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 right-44 line-clamp-2 text-sm text-white/90 [text-shadow:0_1px_4px_rgba(0,0,0,0.6)]">
+                      {video.title}
+                    </p>
+                  )}
+                </>
               )}
             </div>
             {/* Cafe details sit above the player so they never cover TikTok's own controls. */}

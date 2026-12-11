@@ -16,15 +16,16 @@ export default function Support() {
 
       <h2>Common questions</h2>
       <p>
-        <strong>How are cafes ranked?</strong> &ldquo;Toronto top 10&rdquo; counts votes from everyone using Caffeinate, with a
-        boost for votes from the last 24 hours. Pick a tag like &ldquo;Laptop-friendly&rdquo; to rank by that instead.
+        <strong>How are cafes ranked?</strong> Your city&rsquo;s top 10 (for example &ldquo;Montréal top 10&rdquo;) counts votes
+        from everyone using Caffeinate there, with a boost for votes from the last 24 hours. Pick a tag like &ldquo;Laptop-friendly&rdquo; to rank by that instead.
       </p>
       <p>
         <strong>Do I need an account?</strong> No. Caffeinate gives you an anonymous ID so each person gets one vote per cafe.
       </p>
       <p>
-        <strong>Why does the map show downtown Toronto?</strong> Caffeinate covers Toronto. If you&rsquo;re elsewhere, or
-        location is off, it opens downtown. Turn on location in iOS Settings → Caffeinate to see cafes near you.
+        <strong>Why does the map show downtown Toronto?</strong> Caffeinate covers Canada. If you&rsquo;re outside Canada, or
+        it can&rsquo;t tell where you are, it opens in downtown Toronto. Turn on location in iOS Settings → Caffeinate to see
+        cafes near you, or pan the map to any Canadian city.
       </p>
       <p>
         <strong>Where do the cafes come from?</strong> <a href="https://www.openstreetmap.org">OpenStreetMap</a>. Photos and

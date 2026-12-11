@@ -7,8 +7,8 @@ const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Caffeinate · Toronto cafes, ranked by the people who go",
-  description: "The best cafe near you right now, ranked by live votes from Toronto, not by Google stars.",
+  title: "Caffeinate · Cafes across Canada, ranked by the people who go",
+  description: "The best cafe near you right now, ranked by live votes, not by Google stars.",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   appleWebApp: { capable: true, title: "Caffeinate", statusBarStyle: "default" },
 };
