@@ -50,3 +50,22 @@ export async function share(title: string, text: string, url: string) {
   await navigator.share({ title, text, url }).catch(() => {});
   return true;
 }
+
+// The app hands every link that leaves the site to iOS, which opens TikTok links in the TikTok app and takes
+// people out of ours. In the app, links open in an in-app browser sheet instead; on the web, in a new tab.
+export function openLink(url: string) {
+  if (!isNativeApp()) {
+    window.open(url, "_blank", "noreferrer");
+    return;
+  }
+  import("@capacitor/browser")
+    .then(({ Browser }) => Browser.open({ url, presentationStyle: "popover" }))
+    .catch(() => window.open(url, "_blank"));
+}
+
+// For a link's onClick: keeps the link inside the app (see openLink). On the web the link opens as usual.
+export function openInApp(e: { preventDefault(): void; currentTarget: HTMLAnchorElement }) {
+  if (!isNativeApp()) return;
+  e.preventDefault();
+  openLink(e.currentTarget.href);
+}

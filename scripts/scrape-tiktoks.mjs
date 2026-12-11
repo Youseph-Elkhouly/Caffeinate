@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { findTikToks, pinnedTikToks } from "../src/lib/tiktok-core.ts";
 
 const OUT = new URL("../src/data/tiktoks.json", import.meta.url);
-const CONCURRENCY = 12;
+const CONCURRENCY = 40;
 
 const env = Object.fromEntries(
   readFileSync(new URL("../.env.local", import.meta.url), "utf8")

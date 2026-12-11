@@ -24,7 +24,7 @@ export default function Support() {
       </p>
       <p>
         <strong>Why does the map show downtown Toronto?</strong> Caffeinate covers Canada. If you&rsquo;re outside Canada, or
-        it can&rsquo;t tell where you are, it opens in downtown Toronto. Turn on location in iOS Settings → Caffeinate to see
+        it can&rsquo;t tell where you are, it opens at Union Station in downtown Toronto, with % Arabica as our pick. Turn on location in iOS Settings → Caffeinate to see
         cafes near you, or pan the map to any Canadian city.
       </p>
       <p>

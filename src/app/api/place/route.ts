@@ -1,4 +1,4 @@
-// Live Google Places photos and reviews for a cafe. Nothing is stored, per Google's terms.
+// Live Google Places photos, reviews and hours for a cafe. Nothing is stored, per Google's terms.
 type PlacePhoto = { name: string; authorAttributions?: { displayName: string; uri: string }[] };
 type PlaceReview = {
   rating?: number;
@@ -12,6 +12,7 @@ export async function GET(request: Request) {
   const name = searchParams.get("name");
   const lat = Number(searchParams.get("lat"));
   const lng = Number(searchParams.get("lng"));
+  const city = searchParams.get("city") || "";
   const key = process.env.GOOGLE_MAPS_API_KEY;
   if (!name || !key || Number.isNaN(lat) || Number.isNaN(lng)) {
     return Response.json({ photos: [], reviews: [], mapsUri: null });
@@ -22,10 +23,11 @@ export async function GET(request: Request) {
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": "places.id,places.photos,places.googleMapsUri,places.reviews",
+      "X-Goog-FieldMask":
+        "places.id,places.photos,places.googleMapsUri,places.reviews,places.currentOpeningHours,places.businessStatus",
     },
     body: JSON.stringify({
-      textQuery: `${name} Toronto`,
+      textQuery: `${name} ${city}`.trim(),
       pageSize: 1,
       locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: 250 } },
     }),
@@ -60,6 +62,14 @@ export async function GET(request: Request) {
           authorPhoto: r.authorAttribution?.photoUri ?? null,
         })),
       mapsUri: place?.googleMapsUri ?? null,
+      // Google's hours fill in for the many cafes OpenStreetMap has no hours for.
+      hours: place?.currentOpeningHours
+        ? {
+            openNow: place.currentOpeningHours.openNow ?? null,
+            week: (place.currentOpeningHours.weekdayDescriptions ?? []) as string[],
+          }
+        : null,
+      closedForGood: place?.businessStatus === "CLOSED_PERMANENTLY",
     },
     { headers: { "Cache-Control": "no-store" } },
   );

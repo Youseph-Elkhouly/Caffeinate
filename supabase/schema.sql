@@ -91,3 +91,20 @@ as $$
   limit 15;
 $$;
 grant execute on function public.search_cafes(text, double precision, double precision) to anon, authenticated;
+
+-- What kind of place it is: coffee (cafes and coffee shops) or bakery, brunch, bubble_tea, juice, tea, dessert,
+-- donut, bagel: places you can get a coffee that aren't coffee shops first.
+alter table public.cafes add column if not exists category text not null default 'coffee';
+
+-- Where a cafe's opening_hours came from: null for OpenStreetMap, 'website' for the cafe's own site.
+alter table public.cafes add column if not exists hours_source text;
+
+-- Everyone who has opened Caffeinate: each browser gets an anonymous account on its first visit, so this is the
+-- number of accounts. Returns only the count; auth.users itself stays private.
+create or replace function public.user_count()
+returns bigint
+language sql stable security definer
+set search_path = ''
+as $$ select count(*) from auth.users $$;
+revoke all on function public.user_count() from public;
+grant execute on function public.user_count() to anon, authenticated;
