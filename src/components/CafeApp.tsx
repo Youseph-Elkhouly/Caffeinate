@@ -5,6 +5,7 @@ import { Map as MlMap, Marker, setWorkerUrl, type GeoJSONSource } from "maplibre
 import "maplibre-gl/dist/maplibre-gl.css";
 import { supabase } from "@/lib/supabase";
 import { cafeStatus, STATUS_COLORS, type Status } from "@/lib/hours";
+import { share, tapFeedback, watchLocation } from "@/lib/native";
 
 // Copied into public/ by the predev and prebuild scripts; the bundler does not ship it next to the library.
 setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -205,17 +206,13 @@ export default function CafeApp() {
       .then((d) => !precise && d.loc && place({ loc: d.loc, source: "approx", city: d.city }))
       .catch(() => {});
     const fallback = setTimeout(() => setLocated((cur) => cur ?? { loc: VENUE, source: "default" }), 5000);
-    const watch = navigator.geolocation?.watchPosition(
-      (p) => {
-        precise = true;
-        place({ loc: { lat: p.coords.latitude, lng: p.coords.longitude }, source: "precise" });
-      },
-      () => {},
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
-    );
+    const stopWatching = watchLocation((loc) => {
+      precise = true;
+      place({ loc, source: "precise" });
+    });
     return () => {
       clearTimeout(fallback);
-      if (watch != null) navigator.geolocation.clearWatch(watch);
+      stopWatching();
     };
   }, []);
 
@@ -463,6 +460,15 @@ export default function CafeApp() {
     },
   };
 
+  // A shared link (?cafe=<id>) opens that cafe once the map and cafes have loaded.
+  const openedShared = useRef(false);
+  useEffect(() => {
+    if (openedShared.current || !mapReady || !cafes.length) return;
+    openedShared.current = true;
+    const id = Number(new URLSearchParams(window.location.search).get("cafe"));
+    if (cafeById.has(id)) selectCafe(id);
+  }, [mapReady, cafes, cafeById, selectCafe]);
+
   const recentre = () => {
     if (userLoc) map.current?.flyTo({ center: [userLoc.lng, userLoc.lat], zoom: 15.2, padding: mapPadding(), essential: true });
   };
@@ -470,6 +476,7 @@ export default function CafeApp() {
   const vote = useCallback(
     async (cafeId: number, tags: string[]) => {
       if (!userId) return;
+      tapFeedback();
       const had = myVotes.has(cafeId);
       setMyVotes((prev) => new Map(prev).set(cafeId, tags));
       const { error } = had
@@ -998,6 +1005,14 @@ function CafeDetail(props: {
                 Website
               </a>
             )}
+            <button
+              onClick={() =>
+                share(cafe.name, `${cafe.name} on Caffeinate: Toronto cafes ranked by live votes`, `https://caffeinate.live/?cafe=${cafe.id}`)
+              }
+              className="chip font-medium"
+            >
+              Share
+            </button>
           </div>
         </div>
 
