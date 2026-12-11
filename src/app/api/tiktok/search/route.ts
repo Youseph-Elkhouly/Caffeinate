@@ -1,3 +1,4 @@
+import { cafeById } from "@/lib/cafe-lookup";
 import { fallbackTikToks, pinnedTikToks, searchTikToks, storedTikToks } from "@/lib/tiktok-search";
 
 // Answers are kept at Vercel's edge for a month (until the next deploy), so a repeat look at a cafe comes back
@@ -19,15 +20,19 @@ async function backup(name: string, street: string | null, city: string | null) 
 
 // Finds public TikToks about a cafe: hand-picked ones first, then the bulk scrape, then a live search by
 // name and city (and street, for chains with many locations): Serper, or the backup whenever Serper can't answer.
+// The cafe is looked up by id, so a search can only be about a real cafe: each costs a credit at most once a month.
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id")?.trim();
-  const name = searchParams.get("name")?.trim();
-  const street = searchParams.get("street")?.trim() || null;
-  const city = searchParams.get("city")?.trim() || null;
+  const cafe = await cafeById(searchParams.get("id"));
+  if (!cafe) return Response.json({ videos: [] }, { status: 400 });
+  const id = String(cafe.id);
+  const { name, city } = cafe;
+  // The browser says whether to narrow a chain's search to its street. It's honoured only when it matches the
+  // cafe's own address, so each cafe has just two possible searches.
+  const ownStreet = cafe.address?.replace(/^[\d\s-]+/, "") || null;
+  const street = searchParams.get("street")?.trim() === ownStreet ? ownStreet : null;
   const key = process.env.SERPER_API_KEY;
-  if (!name) return Response.json({ videos: [] }, { status: 400 });
-  const known = pinnedTikToks(name) ?? (id ? storedTikToks(id) : null);
+  const known = pinnedTikToks(name) ?? storedTikToks(id);
   if (known) return Response.json({ videos: known }, { headers: CDN_CACHE });
   if (!key) return (await backup(name, street, city)) ?? Response.json({ videos: [], reason: "no-key" });
 

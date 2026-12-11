@@ -404,13 +404,7 @@ async function searchVideos(cafe: Cafe): Promise<{ videos: FoundVideo[]; reason?
   // A chain's videos must name this location's street; with no address on file there is nothing to match.
   if (isChain && !cafe.address) return { videos: [] };
   const street = isChain ? cafe.address!.replace(/^[\d\s-]+/, "") : "";
-  const params = new URLSearchParams({
-    id: String(cafe.id),
-    name: cafe.name,
-    street,
-    city: cafe.city ?? "",
-  });
-  const res = await fetch(`/api/tiktok/search?${params}`);
+  const res = await fetch(`/api/tiktok/search?${new URLSearchParams({ id: String(cafe.id), street })}`);
   return res.json();
 }
 
@@ -738,7 +732,7 @@ export default function CafeApp() {
     fetch("/api/open-now", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cafes: batch.map(({ id, name, lat, lng, city }) => ({ id, name, lat, lng, city })) }),
+      body: JSON.stringify({ ids: batch.map((c) => c.id) }),
     })
       .then((r) => r.json())
       .then(({ statuses }: { statuses: Record<number, LiveStatus> }) =>
@@ -2050,13 +2044,7 @@ function CafeDetail(props: {
   }, [cafe]);
 
   useEffect(() => {
-    const params = new URLSearchParams({
-      name: cafe.name,
-      lat: String(cafe.lat),
-      lng: String(cafe.lng),
-      city: cafe.city ?? "",
-    });
-    fetch(`/api/place?${params}`)
+    fetch(`/api/place?id=${cafe.id}`)
       .then((r) => r.json())
       .then((d) => {
         setPhotos(d.photos ?? []);
@@ -2128,7 +2116,7 @@ function CafeDetail(props: {
         ) : streetOk ? (
           <div className="relative h-28 w-44 shrink-0 overflow-hidden rounded-xl bg-mist">
             <img
-              src={`/api/streetview?lat=${cafe.lat}&lng=${cafe.lng}`}
+              src={`/api/streetview?id=${cafe.id}`}
               alt={`Street view of ${cafe.name}`}
               className="h-full w-full object-cover"
               onError={() => setStreetOk(false)}

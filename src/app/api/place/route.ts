@@ -1,3 +1,5 @@
+import { cafeById } from "@/lib/cafe-lookup";
+
 // Live Google Places photos, reviews and hours for a cafe. Nothing is stored, per Google's terms.
 type PlacePhoto = { name: string; authorAttributions?: { displayName: string; uri: string }[] };
 type PlaceReview = {
@@ -8,15 +10,11 @@ type PlaceReview = {
 };
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const name = searchParams.get("name");
-  const lat = Number(searchParams.get("lat"));
-  const lng = Number(searchParams.get("lng"));
-  const city = searchParams.get("city") || "";
   const key = process.env.GOOGLE_MAPS_API_KEY;
-  if (!name || !key || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return Response.json({ photos: [], reviews: [], mapsUri: null });
-  }
+  const cafe = key ? await cafeById(new URL(request.url).searchParams.get("id")) : null;
+  if (!key || !cafe) return Response.json({ photos: [], reviews: [], mapsUri: null });
+  const { name, lat, lng } = cafe;
+  const city = cafe.city ?? "";
 
   const search = await fetch("https://places.googleapis.com/v1/places:searchText", {
     method: "POST",

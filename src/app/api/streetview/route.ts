@@ -1,10 +1,11 @@
-// Street View fallback image, proxied so the API key stays on the server.
+import { cafeById } from "@/lib/cafe-lookup";
+
+// Street View fallback image for a cafe, proxied so the API key stays on the server.
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const lat = searchParams.get("lat");
-  const lng = searchParams.get("lng");
   const key = process.env.GOOGLE_MAPS_API_KEY;
-  if (!lat || !lng || !key) return new Response(null, { status: 404 });
+  const cafe = key ? await cafeById(new URL(request.url).searchParams.get("id")) : null;
+  if (!key || !cafe) return new Response(null, { status: 404 });
+  const { lat, lng } = cafe;
 
   const res = await fetch(
     `https://maps.googleapis.com/maps/api/streetview?size=640x400&location=${lat},${lng}&source=outdoor&return_error_code=true&key=${key}`,
