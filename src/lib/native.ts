@@ -63,6 +63,30 @@ export function openLink(url: string) {
     .catch(() => window.open(url, "_blank"));
 }
 
+// The home-screen widget opens a cafe with caffeinate://cafe/<id>, and a shared link with
+// https://caffeinate.live/?cafe=<id>. Either way the app shows that cafe, by loading the page with ?cafe=<id>.
+// Returns a function that stops listening.
+export function listenForAppLinks(): () => void {
+  if (!isNativeApp()) return () => {};
+  const cafeIdIn = (url: string) => {
+    const m = url.match(/^caffeinate:\/\/cafe\/(\d+)/) ?? url.match(/[?&]cafe=(\d+)/);
+    return m?.[1] ?? null;
+  };
+  const show = (url: string) => {
+    const id = cafeIdIn(url);
+    // Already on it (the launch link is reported again after the page reloads): nothing to do.
+    if (id && new URLSearchParams(window.location.search).get("cafe") !== id) window.location.assign(`/?cafe=${id}`);
+  };
+  let stop = () => {};
+  import("@capacitor/app").then(async ({ App }) => {
+    const launch = await App.getLaunchUrl().catch(() => null);
+    if (launch?.url) show(launch.url);
+    const listener = await App.addListener("appUrlOpen", (e) => show(e.url));
+    stop = () => listener.remove();
+  });
+  return () => stop();
+}
+
 // For a link's onClick: keeps the link inside the app (see openLink). On the web the link opens as usual.
 export function openInApp(e: { preventDefault(): void; currentTarget: HTMLAnchorElement }) {
   if (!isNativeApp()) return;

@@ -5,7 +5,7 @@ import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type 
 import "maplibre-gl/dist/maplibre-gl.css";
 import { supabase } from "@/lib/supabase";
 import { cafeStatus, cafeTimeZone, STATUS_COLORS, type Status } from "@/lib/hours";
-import { isNativeApp, openInApp, openLink, share, tapFeedback, watchLocation } from "@/lib/native";
+import { isNativeApp, listenForAppLinks, openInApp, openLink, share, tapFeedback, watchLocation } from "@/lib/native";
 
 // Copied into public/ by the predev and prebuild scripts; the bundler does not ship it next to the library.
 setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -519,6 +519,9 @@ export default function CafeApp() {
     },
     [addCafes]
   );
+
+  // In the app, a tap on the widget (or a shared link) opens that cafe.
+  useEffect(() => listenForAppLinks(), []);
 
   // Data, anonymous auth and live updates.
   useEffect(() => {
