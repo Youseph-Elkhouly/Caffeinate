@@ -55,6 +55,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           echo "${{ secrets.ASC_KEY_P8 }}" > "$RUNNER_TEMP/asc/AuthKey.p8"
 
+      # Archives with App Store signing: with automatic signing, xcodebuild otherwise reaches for a development
+      # profile, which a team with no registered devices can't have.
       - name: Archive (signed)
         if: env.HAS_ASC == 'true'
         working-directory: ios/App
@@ -62,6 +64,7 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Caffeinate.xcarchive" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
             -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
