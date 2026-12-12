@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;height:100%;font-family:-apple-system,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+body{width:430px;height:932px;background:radial-gradient(circle at 30% 20%,#f5d8c8,transparent 55%),radial-gradient(circle at 80% 70%,#c9d9f0,transparent 55%),linear-gradient(160deg,#f3e6dc,#dfe7f2 60%,#f7eee7);position:relative;overflow:hidden}
+.time{position:absolute;top:14px;left:0;right:0;text-align:center;font-weight:600;font-size:15px}
+.clock{position:absolute;top:70px;left:0;right:0;text-align:center}
+.clock .d{font-size:17px;font-weight:600;color:#1d1d1f;opacity:.75}.clock .t{font-size:74px;font-weight:700;letter-spacing:-2px;color:#1d1d1f;line-height:1}
+.grid{position:absolute;top:250px;left:22px;right:22px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.w{background:#FFFEFB;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:14px;box-sizing:border-box;color:#17140F}
+.small{height:170px;display:flex;flex-direction:column}
+.medium{grid-column:1/3;height:170px;display:flex;flex-direction:column;gap:7px}
+.mark{display:flex;align-items:center;gap:4px;font-weight:900;font-size:12px;letter-spacing:-.4px}.mark i{color:#D7261E;font-style:normal}
+.kicker{font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#D7261E}
+.name{font-size:17px;font-weight:700;letter-spacing:-.3px;line-height:1.1;margin:3px 0 4px}
+.meta{font-size:11px;font-weight:500;color:#6B675F;display:flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;background:#1F8A4C;display:inline-block}.dot.a{background:#C98A00}
+.sub{font-size:10px;color:#6B675F}
+.row{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.2px}.row .d{margin-left:auto;font:500 11px ui-monospace,SF Mono,Menlo,monospace;color:#6B675F}
+.apps{position:absolute;bottom:120px;left:22px;right:22px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.app{aspect-ratio:1;border-radius:16px;background:linear-gradient(145deg,#fff,#e7e5e0);box-shadow:0 6px 18px rgba(0,0,0,.1)}
+.dock{position:absolute;bottom:18px;left:22px;right:22px;height:96px;border-radius:32px;background:rgba(255,255,255,.45);backdrop-filter:blur(20px);display:flex;justify-content:space-around;align-items:center}
+.dock .app{width:64px;aspect-ratio:1}
+</style></head><body>
+<div class="time">9:41</div>
+<div class="clock"><div class="d">Saturday, December 13</div><div class="t">9:41</div></div>
+<div class="grid">
+ <div class="w small"><div class="mark"><i>☕</i>caffeinate</div><div style="flex:1"></div><div class="kicker">Closest open</div><div class="name">Dineen Coffee Co.</div><div class="meta"><span class="dot"></span>210 m · 3 min</div><div class="sub">Open · closes 6:00 p.m.</div></div>
+ <div class="w small"><div class="mark"><i>☕</i>caffeinate</div><div style="flex:1"></div><div class="kicker">Top in Toronto</div><div class="name">Dark Horse Espresso Bar</div><div class="meta"><span class="dot a"></span>12 votes</div><div class="sub">Closes in 40 min</div></div>
+ <div class="w medium"><div style="display:flex;justify-content:space-between;align-items:center"><div class="mark"><i>☕</i>caffeinate</div><div class="kicker">Open near you</div></div>
+  <div class="row"><span class="dot"></span>Dineen Coffee Co.<span class="d">210 m · 3 min</span></div>
+  <div class="row"><span class="dot"></span>Pilot Coffee<span class="d">420 m · 5 min</span></div>
+  <div class="row"><span class="dot a"></span>Sam James Coffee Bar<span class="d">650 m · 8 min</span></div></div>
+</div>
+<div class="apps"><div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div></div>
+<div class="dock"><div class="app"></div><div class="app"></div><div class="app"></div><div class="app"></div></div>
+</body></html>

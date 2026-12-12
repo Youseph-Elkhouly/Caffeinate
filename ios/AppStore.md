@@ -33,11 +33,12 @@ Caffeinate shows the best cafe near you right now, ranked by live votes from peo
 • Watch TikToks people have posted about each cafe
 • TikToks, hours and directions in one tap
 • Vote and tag cafes without making an account
+• A home-screen and lock-screen widget with the open cafes closest to you
 
-No ads. No sign-up. Your precise location never leaves your phone.
+No ads. No sign-up. Your precise location never leaves your phone, even for the widget.
 
 **Keywords (100)**
-coffee,cafe,canada,toronto,montreal,vancouver,espresso,latte,matcha,study,laptop,coffee shop,near me
+coffee,cafe,canada,toronto,montreal,vancouver,espresso,latte,widget,study,laptop,coffee shop,near me
 
 **What's New**
 First release.
@@ -48,31 +49,35 @@ Answer "Yes, we collect data". Tracking: **No** for every type.
 
 | Data type | Collected | Linked to user | Purpose |
 |---|---|---|---|
-| Location → Coarse location | Yes (estimated from IP by the host, not stored) | No | App Functionality |
+| Location → Coarse location | Yes (estimated from IP by the host; the widget sends a point rounded to about a kilometre; neither is stored) | No | App Functionality |
 | Identifiers → User ID | Yes (anonymous Supabase ID) | Yes | App Functionality |
 | User Content → Other User Content | Yes (votes and tags) | Yes | App Functionality |
 
-Precise location is **not** collected: it is used on device only.
+Precise location is **not** collected: the app and the widget use it on device only.
 
 ## App Review notes
 
 > Caffeinate needs no login: it signs each device in anonymously so votes count once.
 > To test: allow location (or deny it; the app uses approximate location, or downtown Toronto outside Canada). Tap any cafe in the list or map,
 > tap "Vote for this cafe", and watch the count update. Tap "Watch videos" for the TikTok feed.
-> Native features: iOS location services, haptic feedback on voting, the system share sheet (Share on a cafe),
-> and an offline screen when there is no connection.
+> Native features: a WidgetKit home-screen widget (small and medium) and lock-screen widget showing the open cafes
+> closest to you, which deep-link into the app (caffeinate://cafe/<id>); iOS location services; haptic feedback on
+> voting; the system share sheet (Share on a cafe); and an offline screen when there is no connection.
+> To see the widget: long-press the home screen, tap +, search "Caffeinate".
 > Reviewers outside Canada will see downtown Toronto; the map covers every Canadian city.
 
 Sign-in required: **No**. Demo account: not needed.
 
 ## Screenshots
 
-Required: 6.9" iPhone (1320 × 2868). Optional but recommended: 6.5" (1284 × 2778). Suggested five:
-1. Map + "Closest to you" sheet
-2. A city top 10 (Toronto, Montréal or Vancouver)
-3. A cafe page with photo, vote button and tags
+Ready to upload in `ios/screenshots/6.9` (1320 × 2868, required) and `ios/screenshots/6.7` (1290 × 2796):
+1. Map + "Open now near you" sheet
+2. Toronto top 10
+3. A cafe page with TikToks, vote button and tags
 4. TikTok feed full screen
-5. Search results
+5. The widget on a home screen (a rendered mock; retake it from a phone once the TestFlight build is installed)
+
+Regenerate with `node ios/screenshots/shoot.mjs` (needs `npm i puppeteer-core` and Google Chrome).
 
 ## Export compliance
 
