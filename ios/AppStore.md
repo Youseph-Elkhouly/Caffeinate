@@ -1,12 +1,13 @@
 # App Store listing: Caffeinate
 
-Everything App Store Connect asks for, ready to paste. Bundle ID `com.yousephelkhouly.caffeinate`, team `WD3DUY4QH4`.
+Everything App Store Connect asks for, ready to paste. Bundle ID `com.yousephelkhouly.caffeinate`, team `WD3DUY4QH4`,
+App Store Connect app ID 6846568074. CI signs and uploads with the "GitHub CI" API key (ID VTQJPXF7XD, Admin).
 
 ## App information
 
 | Field | Value |
 |---|---|
-| Name | Caffeinate |
+| Name | Caffeinate: Coffee Near You ("Caffeinate" alone is taken on the App Store; the icon on the phone still says Caffeinate) |
 | Subtitle (30) | Canada's cafes, ranked live |
 | Primary category | Food & Drink |
 | Secondary category | Travel |
