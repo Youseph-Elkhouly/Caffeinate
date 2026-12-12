@@ -30,7 +30,6 @@ Google ratings are full of fake reviews and tourists. Caffeinate ranks cafes by 
 - **Near you or city top 10.** Closest first, or the most-voted cafes in your city.
 - **3D at street level.** Buildings rise as you zoom in, and the ones with a cafe inside get a red roof.
 - **TikToks for every cafe.** A full-screen swipe feed of videos about cafes nearby, plus each cafe's own videos.
-- **Photos, reviews and directions**, pulled live from Google Places and never stored.
 - **Search anywhere in Canada** by name, closest first.
 - **Live counts.** How many people are on the site right now, and how many have ever opened it.
 - **Too cold for cafes.** Empty, rural parts of the map frost over and snow. Outside Canada, the app says it's coming soon and shows our favourite spot in Toronto.
@@ -44,7 +43,7 @@ Google ratings are full of fake reviews and tourists. Caffeinate ranks cafes by 
 | Map | [MapLibre GL](https://maplibre.org) 6 with [OpenFreeMap](https://openfreemap.org) tiles |
 | Backend | [Supabase](https://supabase.com): Postgres, anonymous Auth, Realtime and Presence, row-level security |
 | Data | [OpenStreetMap](https://www.openstreetmap.org) (via Geofabrik) and [Overture Maps](https://overturemaps.org) Places |
-| Enrichment | Google Places (photos, reviews, live hours), Serper (TikTok search) |
+| Enrichment | Serper (TikTok search) |
 | Hosting | [Vercel](https://vercel.com) |
 | iOS | [Capacitor](https://capacitorjs.com) 9, built and uploaded by GitHub Actions |
 
@@ -83,14 +82,13 @@ NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 
 # Optional
-GOOGLE_MAPS_API_KEY=<key with Places API (New) and Street View Static API>
 SERPER_API_KEY=<serper.dev key, for live TikTok search>
 OPEN_NOW_DAILY_CAP=5000                # max live "open now" lookups per server per day
 TIKTOK_FALLBACK_URL=<url>              # backup TikTok search, see services/tiktok-fallback
 TIKTOK_FALLBACK_SECRET=<shared secret>
 ```
 
-Without the optional keys, photos, reviews, live hours and live TikTok search turn off. Everything else works.
+Without the Serper key, live TikTok search turns off. Everything else works.
 
 ### 4. Load cafes
 
@@ -125,9 +123,6 @@ src/
     api/
       cafe-dots/            every cafe as a light dot, for the zoomed-out map
       locate/               approximate location from Vercel's IP headers
-      open-now/             live "open now" from Google, for cafes with no hours on file
-      place/                Google photos, reviews and hours (never stored)
-      streetview/           Street View fallback image
       tiktok/known/         TikToks already on file, for many cafes at once
       tiktok/search/        live TikTok search for one cafe
     privacy/  support/      pages for the App Store listing
@@ -156,5 +151,4 @@ Listing copy, privacy answers and review notes are in [`ios/AppStore.md`](ios/Ap
 
 - Cafe data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL) and [Overture Maps Foundation](https://overturemaps.org) (CDLA-Permissive-2.0)
 - Map tiles by [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://openmaptiles.org)
-- Photos, reviews and live hours from Google Maps, shown with attribution and never stored
 - Videos are TikTok's embeds of public posts

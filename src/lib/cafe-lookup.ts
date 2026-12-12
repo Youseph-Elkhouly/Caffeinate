@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-// The routes that spend money (Google Places, Street View, Serper) take a cafe id and look the cafe up here,
+// The routes that spend money (Serper) take a cafe id and look the cafe up here,
 // rather than trusting a name or location from the browser. That way they can only ever be asked about real
 // cafes, so nobody can run up the bill by sending made-up searches.
 export type CafeRow = {

@@ -10,7 +10,7 @@ Everything App Store Connect asks for, ready to paste. Bundle ID `com.yousephelk
 | Subtitle (30) | Canada's cafes, ranked live |
 | Primary category | Food & Drink |
 | Secondary category | Travel |
-| Content rights | Does not contain third-party content it lacks rights to. Videos play in TikTok's own embedded player; photos and reviews come from the Google Places API with attribution. |
+| Content rights | Does not contain third-party content it lacks rights to. Videos play in TikTok's own embedded player; cafe data comes from OpenStreetMap and Overture Maps under their open licences. |
 | Age rating | 4+ (answer "None" to every question; there is no unrestricted web access, chat or user profiles) |
 | Privacy policy URL | https://caffeinate.live/privacy |
 | Support URL | https://caffeinate.live/support |
@@ -31,7 +31,7 @@ Caffeinate shows the best cafe near you right now, ranked by live votes from peo
 • Your city's top 10, ranked by live votes and updated the moment someone votes
 • Filter by what you need: laptop-friendly, quiet, good for meetings, date spot
 • Watch TikToks people have posted about each cafe
-• Photos, Google reviews and directions in one tap
+• TikToks, hours and directions in one tap
 • Vote and tag cafes without making an account
 
 No ads. No sign-up. Your precise location never leaves your phone.

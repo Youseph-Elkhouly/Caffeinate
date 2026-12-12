@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import { Map as MlMap, Marker, setWorkerUrl, type ExpressionSpecification, type FillLayerSpecification, type GeoJSONSource, type SymbolLayerSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { supabase } from "@/lib/supabase";
-import type { LiveStatus } from "@/app/api/open-now/route";
 import { cafeStatus, cafeTimeZone, STATUS_COLORS, type Status } from "@/lib/hours";
 import { isNativeApp, openInApp, openLink, share, tapFeedback, watchLocation } from "@/lib/native";
 
@@ -45,15 +44,6 @@ type Score = {
   business: number;
   quiet: number;
   date: number;
-};
-type Photo = { url: string; authors: { name: string; uri: string }[] };
-type Review = {
-  text: string;
-  rating: number | null;
-  when: string | null;
-  author: string;
-  authorUri: string | null;
-  authorPhoto: string | null;
 };
 type FoundVideo = {
   id: string;
@@ -484,27 +474,11 @@ export default function CafeApp() {
 
   const userLoc = located?.loc ?? null;
   const cafeById = useMemo(() => new Map(cafes.map((c) => [c.id, c])), [cafes]);
-  // Most cafes have no hours on file. For the ones near the visitor, Google is asked live whether they're open
-  // (see /api/open-now); its answer fills in "unknown", and is kept only for this visit.
-  const [liveStatus, setLiveStatus] = useState<Map<number, LiveStatus>>(new Map());
   const statusById = useMemo(() => {
     const m = new Map<number, { status: Status; label: string }>();
-    for (const c of cafes) {
-      const fromHours = cafeStatus(c.opening_hours, now, cafeTimeZone(c.province, c.lng));
-      const live = fromHours.status === "unknown" ? liveStatus.get(c.id) : undefined;
-      m.set(
-        c.id,
-        live === "open"
-          ? { status: "open", label: "Open now" }
-          : live === "closed"
-            ? { status: "closed", label: "Closed now" }
-            : live === "closed-for-good"
-              ? { status: "closed", label: "Permanently closed" }
-              : fromHours,
-      );
-    }
+    for (const c of cafes) m.set(c.id, cafeStatus(c.opening_hours, now, cafeTimeZone(c.province, c.lng)));
     return m;
-  }, [cafes, now, liveStatus]);
+  }, [cafes, now]);
 
   const refreshScores = useCallback(async () => {
     const { data } = await supabase.from("cafe_scores").select("*");
@@ -719,33 +693,6 @@ export default function CafeApp() {
   }, [userLoc, visible, openOnly, knownOpen]);
   const openCount = useMemo(() => nearby.filter((n) => n.open).length, [nearby]);
   const [nearShown, setNearShown] = useState(NEAR_PAGE);
-
-  // Ask about the nearest cafes with no hours: 20 at first, 20 more each time the list grows.
-  const askedLive = useRef(new Set<number>());
-  useEffect(() => {
-    if (!userLoc) return;
-    const allowance = 20 * Math.ceil(nearShown / NEAR_PAGE);
-    const batch = cafes
-      .filter((c) => !c.opening_hours && !askedLive.current.has(c.id) && distanceKm(userLoc, c) < 5)
-      .sort((a, b) => distanceKm(userLoc, a) - distanceKm(userLoc, b))
-      .slice(0, Math.max(0, allowance - askedLive.current.size));
-    if (!batch.length) return;
-    for (const c of batch) askedLive.current.add(c.id);
-    fetch("/api/open-now", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: batch.map((c) => c.id) }),
-    })
-      .then((r) => r.json())
-      .then(({ statuses }: { statuses: Record<number, LiveStatus> }) =>
-        setLiveStatus((prev) => {
-          const next = new Map(prev);
-          for (const [id, status] of Object.entries(statuses)) next.set(Number(id), status);
-          return next;
-        }),
-      )
-      .catch(() => {});
-  }, [userLoc, cafes, nearShown]);
 
   const listEl = useRef<HTMLDivElement>(null);
   const moreEl = useRef<HTMLLIElement>(null);
@@ -2034,16 +1981,7 @@ function CafeDetail(props: {
   onPlayInRail?: (video: FoundVideo) => void;
 }) {
   const { cafe, status, score, myTags } = props;
-  const [photos, setPhotos] = useState<Photo[] | null>(null);
-  const [mapsUri, setMapsUri] = useState<string | null>(null);
-  const [googleHours, setGoogleHours] = useState<{
-    openNow: boolean | null;
-    week: string[];
-  } | null>(null);
-  const [closedForGood, setClosedForGood] = useState(false);
-  const [streetOk, setStreetOk] = useState(true);
   const [tags, setTags] = useState<string[]>(myTags ?? []);
-  const [reviews, setReviews] = useState<Review[]>([]);
   const [found, setFound] = useState<FoundVideo[] | null>(null);
   const [playing, setPlaying] = useState<FoundVideo | null>(null);
   const [searchOff, setSearchOff] = useState(false);
@@ -2058,26 +1996,16 @@ function CafeDetail(props: {
       .catch(() => setFound([]));
   }, [cafe]);
 
-  useEffect(() => {
-    fetch(`/api/place?id=${cafe.id}`)
-      .then((r) => r.json())
-      .then((d) => {
-        setPhotos(d.photos ?? []);
-        setReviews(d.reviews ?? []);
-        setMapsUri(d.mapsUri);
-        setGoogleHours(d.hours ?? null);
-        setClosedForGood(!!d.closedForGood);
-      })
-      .catch(() => setPhotos([]));
-  }, [cafe]);
-
   const toggleTag = (t: string) => {
     const next = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t];
     setTags(next);
     if (voted) props.onVote(next);
   };
 
-  const directions = mapsUri ?? `https://www.google.com/maps/dir/?api=1&destination=${cafe.lat},${cafe.lng}`;
+  // A plain link to Google Maps directions, which costs nothing (it isn't an API call).
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${cafe.lat},${cafe.lng}`;
+  // OpenStreetMap writes hours as rules separated by semicolons, one per line here.
+  const hourRules = cafe.opening_hours?.split(";").map((r) => r.trim()).filter(Boolean) ?? [];
 
   return (
     <div className="rise min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -2107,66 +2035,13 @@ function CafeDetail(props: {
         )}
       </div>
 
-      {/* Photos sit in a short strip, so the name, vote and videos stay in view on a phone. */}
-      <div className="flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
-        {photos === null ? (
-          [0, 1].map((i) => <div key={i} className="h-28 w-44 shrink-0 animate-pulse rounded-xl bg-line/60" />)
-        ) : photos.length > 0 ? (
-          photos.map((p, i) => (
-            <div key={p.url} className="relative h-28 w-44 shrink-0 snap-start overflow-hidden rounded-xl bg-mist">
-              <img src={p.url} alt={i === 0 ? cafe.name : ""} className="h-full w-full object-cover" />
-              <span className="absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white/85">
-                Google Maps
-                {p.authors[0] && (
-                  <>
-                    {" · "}
-                    <a href={p.authors[0].uri} target="_blank" rel="noreferrer" className="underline">
-                      {p.authors[0].name}
-                    </a>
-                  </>
-                )}
-              </span>
-            </div>
-          ))
-        ) : streetOk ? (
-          <div className="relative h-28 w-44 shrink-0 overflow-hidden rounded-xl bg-mist">
-            <img
-              src={`/api/streetview?id=${cafe.id}`}
-              alt={`Street view of ${cafe.name}`}
-              className="h-full w-full object-cover"
-              onError={() => setStreetOk(false)}
-            />
-            <span className="absolute bottom-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white/85">
-              Google Street View
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="space-y-6 px-5 pt-4">
+      <div className="space-y-6 px-5 pt-1">
         <div>
           <h2 className="font-display text-[1.7rem] font-bold leading-[1.05] tracking-[-0.03em] md:text-[1.9rem]">
             {cafe.name}
           </h2>
-          {/* OpenStreetMap has hours for only some cafes and they go stale, so Google's live hours win when
-              Google has them. */}
-          {closedForGood ? (
-            <StatusLine
-              status={{
-                status: "closed",
-                label: "Permanently closed, according to Google",
-              }}
-            />
-          ) : googleHours?.openNow != null ? (
-            <StatusLine
-              status={
-                googleHours.openNow ? { status: "open", label: "Open now" } : { status: "closed", label: "Closed now" }
-              }
-            />
-          ) : (
-            <StatusLine status={status} />
-          )}
-          {googleHours && googleHours.week.length > 0 && (
+          <StatusLine status={status} />
+          {hourRules.length > 0 && (
             <details className="mt-1 text-sm text-ink-2">
               <summary className="flex cursor-pointer select-none list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
                 See hours
@@ -2184,8 +2059,8 @@ function CafeDetail(props: {
                 </svg>
               </summary>
               <ul className="mt-1.5 space-y-0.5 font-mono text-xs">
-                {googleHours.week.map((d) => (
-                  <li key={d}>{d}</li>
+                {hourRules.map((r) => (
+                  <li key={r}>{r}</li>
                 ))}
               </ul>
             </details>
@@ -2286,32 +2161,6 @@ function CafeDetail(props: {
           )}
         </div>
 
-        {reviews.length > 0 && (
-          <div>
-            <p className="mb-2 text-sm font-semibold">Reviews on Google</p>
-            <ul className="space-y-3">
-              {reviews.map((r, i) => (
-                <li key={i} className="rounded-xl bg-mist p-3">
-                  <div className="flex items-center gap-2 text-xs">
-                    {r.authorPhoto && (
-                      <img src={r.authorPhoto} alt="" className="h-5 w-5 rounded-full" referrerPolicy="no-referrer" />
-                    )}
-                    {r.authorUri ? (
-                      <a href={r.authorUri} target="_blank" rel="noreferrer" className="font-semibold hover:underline">
-                        {r.author}
-                      </a>
-                    ) : (
-                      <span className="font-semibold">{r.author}</span>
-                    )}
-                    {r.rating != null && <span className="font-mono text-ink-2">{r.rating}/5</span>}
-                    {r.when && <span className="ml-auto text-ink-2">{r.when}</span>}
-                  </div>
-                  <p className="mt-1.5 line-clamp-5 text-sm leading-snug">{r.text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
     </div>
   );

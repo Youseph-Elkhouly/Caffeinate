@@ -1,6 +1,9 @@
 // Searches TikTok (through Serper) for every cafe in Supabase, by name and city, and saves the results to src/data/tiktoks.json,
 // which the app serves instead of searching live. Safe to stop and re-run: cafes already in the file are skipped.
-// Usage: node scripts/scrape-tiktoks.mjs [--limit N]
+// With --chains, it searches chain locations instead, each by its own street (as the app's live search does),
+// biggest cities first, until the list or Serper's credits run out.
+// --quick runs one query per cafe instead of two, to stretch the credits further.
+// Usage: node scripts/scrape-tiktoks.mjs [--chains] [--quick] [--limit N]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { findTikToks, pinnedTikToks } from "../src/lib/tiktok-core.ts";
 
@@ -17,6 +20,8 @@ const env = Object.fromEntries(
 const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: anon, SERPER_API_KEY: key } = env;
 const limitArg = process.argv.indexOf("--limit");
 const limit = limitArg > 0 ? Number(process.argv[limitArg + 1]) : Infinity;
+const chains = process.argv.includes("--chains");
+const thorough = !process.argv.includes("--quick");
 
 async function loadCafes() {
   const all = [];
@@ -40,7 +45,14 @@ const results = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
 const save = () => writeFileSync(OUT, JSON.stringify(results) + "\n");
 // Chains are left out: their videos rarely mean one location, so the app searches those live if opened.
 const isChain = (c) => !!c.brand || counts.get(c.name) >= 3;
-const todo = cafes.filter((c) => !(String(c.id) in results) && !pinnedTikToks(c.name) && !isChain(c)).slice(0, limit);
+const inCity = new Map();
+for (const c of cafes) inCity.set(c.city, (inCity.get(c.city) ?? 0) + 1);
+// The app's street for a chain: its address without the house number.
+const streetOf = (c) => c.address?.replace(/^[\d\s-]+/, "") || null;
+const todo = cafes
+  .filter((c) => !(String(c.id) in results) && !pinnedTikToks(c.name) && isChain(c) === chains && (!chains || streetOf(c)))
+  .sort((a, b) => (chains ? (inCity.get(b.city) ?? 0) - (inCity.get(a.city) ?? 0) : 0))
+  .slice(0, limit);
 console.log(`${cafes.length} cafes, ${Object.keys(results).length} already done, ${todo.length} to search`);
 
 let done = 0;
@@ -48,7 +60,9 @@ let found = 0;
 let stop = false;
 async function work(cafe) {
   try {
-    const videos = await findTikToks(cafe.name, null, key, true, cafe.city);
+    const videos = chains
+      ? await findTikToks(cafe.name, streetOf(cafe), key, false, cafe.city)
+      : await findTikToks(cafe.name, null, key, thorough, cafe.city);
     results[cafe.id] = videos;
     if (videos.length) found++;
   } catch (e) {

@@ -44,10 +44,6 @@ export default function Privacy() {
           <a href="https://vercel.com/legal/privacy-policy">Vercel</a> hosts the site and estimates approximate location.
         </li>
         <li>
-          <a href="https://policies.google.com/privacy">Google</a> provides cafe photos, reviews and Street View. Requests go
-          through our server and include only the cafe&rsquo;s name and location, never yours.
-        </li>
-        <li>
           <a href="https://www.tiktok.com/legal/page/global/privacy-policy/en">TikTok</a> plays videos you choose to watch.
           TikTok&rsquo;s own policy applies inside its player.
         </li>
