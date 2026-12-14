@@ -1072,6 +1072,19 @@ export default function CafeApp() {
           "circle-stroke-width": 2.5,
         },
       });
+      // A lighter ring on the pin of the cafe being pointed at in the list.
+      m.addLayer({
+        id: "cafe-hover",
+        type: "circle",
+        source: "cafes",
+        filter: ["==", ["get", "id"], -1],
+        paint: {
+          "circle-color": "rgba(23,20,15,0.1)",
+          "circle-radius": 14,
+          "circle-stroke-color": "#17140F",
+          "circle-stroke-width": 1.5,
+        },
+      });
 
       for (const layer of ["cafe-dot", "cafe-voted"]) {
         m.on("click", layer, (e) => {
@@ -1204,8 +1217,19 @@ export default function CafeApp() {
   }, [mapReady, dotsLoaded]);
 
   useEffect(() => {
-    if (mapReady) map.current?.setFilter("cafe-selected", ["==", ["get", "id"], selectedId ?? -1]);
+    if (!mapReady) return;
+    map.current?.setFilter("cafe-selected", ["==", ["get", "id"], selectedId ?? -1]);
+    // Opening a cafe swaps the list for its page without the pointer ever leaving the row.
+    map.current?.setFilter("cafe-hover", ["==", ["get", "id"], -1]);
   }, [mapReady, selectedId]);
+
+  // Pointing at a cafe in the list (or tabbing to it) rings its pin, so the list and the map read as one thing.
+  // Set straight on the map, so the list doesn't re-render as the pointer moves down it.
+  const highlightPin = useCallback((target: EventTarget | null) => {
+    const row = target instanceof Element ? target.closest<HTMLElement>("[data-cafe]") : null;
+    if (map.current?.getLayer("cafe-hover"))
+      map.current.setFilter("cafe-hover", ["==", ["get", "id"], Number(row?.dataset.cafe ?? -1)]);
+  }, []);
 
   // Centre on the visitor once we know where they are, and keep their dot current.
   const centredOn = useRef<Located["source"] | null>(null);
@@ -1678,6 +1702,10 @@ export default function CafeApp() {
             <div
               ref={listEl}
               onScroll={(e) => !sheetUp && e.currentTarget.scrollTop > 24 && setSheetUp(true)}
+              onMouseOver={(e) => highlightPin(e.target)}
+              onMouseLeave={() => highlightPin(null)}
+              onFocus={(e) => highlightPin(e.target)}
+              onBlur={() => highlightPin(null)}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 md:pt-4"
             >
               {searchResults ? (
@@ -1730,6 +1758,7 @@ export default function CafeApp() {
                   <>
                     {best && (
                       <button
+                        data-cafe={best.c.id}
                         onClick={() => selectCafe(best.c.id)}
                         className={`mb-4 block w-full rounded-2xl bg-mist p-3.5 text-left transition hover:bg-[#ecece6] active:bg-[#ecece6] md:mb-5 md:p-4 ${
                           flash === best.c.id ? "flash" : ""
@@ -1936,6 +1965,7 @@ function CafeRow(props: {
   return (
     <li>
       <button
+        data-cafe={props.cafe.id}
         onClick={props.onClick}
         className={`flex w-full items-center gap-3 rounded-lg py-3 text-left transition hover:bg-mist active:bg-mist ${
           props.flash ? "flash" : ""
