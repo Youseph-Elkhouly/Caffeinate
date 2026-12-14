@@ -263,6 +263,15 @@ const VIBES: { key: VibeKey; label: string }[] = [
   { key: "business", label: "Meetings" },
   { key: "date", label: "Date spot" },
 ];
+// What most voters tagged a cafe as, most common first: the short reason to pick it that a list row has room for.
+function topTags(score: Score | undefined) {
+  if (!score) return "";
+  return VIBES.filter((v) => score[v.key] > 0)
+    .sort((a, b) => score[b.key] - score[a.key])
+    .slice(0, 2)
+    .map((v) => v.label)
+    .join(" · ");
+}
 // "Near you" lists every loaded cafe; rows are added in pages as you scroll so thousands don't render at once.
 const NEAR_PAGE = 60;
 // The feed opens with this many different cafes before any cafe repeats.
@@ -1695,6 +1704,7 @@ export default function CafeApp() {
                         rank={rankOf.get(c.id)}
                         status={statusById.get(c.id)!}
                         votes={scores.get(c.id)?.votes ?? 0}
+                        tags={topTags(scores.get(c.id))}
                         meta={[c.city !== areaCity && c.city, walk(d), c.address].filter(Boolean).join(" · ")}
                         flash={flash === c.id}
                         onClick={() => selectCafe(c.id)}
@@ -1750,6 +1760,9 @@ export default function CafeApp() {
                           {best.c.name}
                         </p>
                         <StatusLine status={statusById.get(best.c.id)!} />
+                        {topTags(scores.get(best.c.id)) && (
+                          <p className="mt-1 text-sm text-ink">{topTags(scores.get(best.c.id))}</p>
+                        )}
                         <div className="mt-2 flex md:mt-3 items-end justify-between font-mono text-[13px] text-ink-2">
                           <span>{walk(best.d)}</span>
                           <Votes n={scores.get(best.c.id)?.votes ?? 0} />
@@ -1774,6 +1787,7 @@ export default function CafeApp() {
                             rank={rankOf.get(c.id)}
                             status={statusById.get(c.id)!}
                             votes={scores.get(c.id)?.votes ?? 0}
+                            tags={topTags(scores.get(c.id))}
                             meta={[KIND_LABELS[c.category], walk(d)].filter(Boolean).join(" · ")}
                             flash={flash === c.id}
                             onClick={() => selectCafe(c.id)}
@@ -1806,6 +1820,7 @@ export default function CafeApp() {
                       rank={i + 1}
                       status={statusById.get(c.id)!}
                       votes={vibe ? scores.get(c.id)![vibe] : scores.get(c.id)!.votes}
+                      tags={topTags(scores.get(c.id))}
                       meta={userLoc ? walk(distanceKm(userLoc, c)) : c.address ?? ""}
                       hot={(scores.get(c.id)?.votes_24h ?? 0) > 0}
                       flash={flash === c.id}
@@ -1928,6 +1943,7 @@ function CafeRow(props: {
   rank?: number;
   status: { status: Status; label: string };
   votes: number;
+  tags: string;
   meta: string;
   hot?: boolean;
   flash: boolean;
@@ -1957,10 +1973,17 @@ function CafeRow(props: {
             {props.meta}
             {(props.rank || props.status.status !== "unknown") && ` · ${props.status.label}`}
           </span>
+          {props.tags && <span className="mt-0.5 block truncate text-xs text-ink">{props.tags}</span>}
         </span>
+        {/* The count says what it counts, the way the vote bar on a cafe's page does. */}
         <span className="shrink-0 text-right font-mono text-sm">
-          {props.votes > 0 && <span className="font-bold text-red">{props.votes}</span>}
-          {props.hot && <span className="block text-[10px] uppercase tracking-wider text-ink-2">today</span>}
+          {props.votes > 0 && (
+            <>
+              <span className="block font-bold leading-tight text-red">{props.votes}</span>
+              <span className="block text-xs text-ink-2">{props.votes === 1 ? "vote" : "votes"}</span>
+            </>
+          )}
+          {props.hot && <span className="block text-xs uppercase tracking-wider text-ink-2">today</span>}
         </span>
       </button>
     </li>
