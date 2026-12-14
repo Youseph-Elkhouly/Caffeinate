@@ -265,6 +265,9 @@ const VIBES: { key: VibeKey; label: string }[] = [
 ];
 // "Near you" lists every loaded cafe; rows are added in pages as you scroll so thousands don't render at once.
 const NEAR_PAGE = 60;
+// Sorting "Near you" by votes lifts the voted cafes within a walk (about 25 minutes) to the top; the rest stay
+// closest first. A cafe with more votes across town is what the top 10 is for.
+const VOTED_WITHIN_KM = 2;
 // The feed opens with this many different cafes before any cafe repeats.
 const FEED_DISTINCT_CAFES = 10;
 const FEED_CANDIDATES = 40;
@@ -456,6 +459,7 @@ export default function CafeApp() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [located, setLocated] = useState<Located | null>(null);
   const [tab, setTab] = useState<"near" | "top">("near");
+  const [sortBy, setSortBy] = useState<"distance" | "votes">("distance");
   const [query, setQuery] = useState("");
   const [vibe, setVibe] = useState<VibeKey | null>(null);
   // On by default: nobody wants to walk to a closed cafe.
@@ -688,12 +692,18 @@ export default function CafeApp() {
     (id: number) => ["open", "closing"].includes(statusById.get(id)?.status ?? ""),
     [statusById]
   );
+  // Sorted by votes, the voted cafes within a walk come first (most voted first, by the same score as the top 10,
+  // so a tag filter counts here too). Null when sorting by distance, so a new vote doesn't re-sort the list.
+  const votedFirst = sortBy === "votes" ? rankScore : null;
   const nearby = useMemo(() => {
     if (!userLoc) return [];
     return visible
-      .map((c) => ({ c, d: distanceKm(userLoc, c), open: knownOpen(c.id) }))
-      .sort((a, b) => (openOnly ? Number(b.open) - Number(a.open) : 0) || a.d - b.d);
-  }, [userLoc, visible, openOnly, knownOpen]);
+      .map((c) => {
+        const d = distanceKm(userLoc, c);
+        return { c, d, open: knownOpen(c.id), score: votedFirst && d <= VOTED_WITHIN_KM ? votedFirst(c.id) : 0 };
+      })
+      .sort((a, b) => (openOnly ? Number(b.open) - Number(a.open) : 0) || b.score - a.score || a.d - b.d);
+  }, [userLoc, visible, openOnly, knownOpen, votedFirst]);
   const openCount = useMemo(() => nearby.filter((n) => n.open).length, [nearby]);
   const [nearShown, setNearShown] = useState(NEAR_PAGE);
 
@@ -1587,7 +1597,9 @@ export default function CafeApp() {
                 <span className={`h-2 w-2 rounded-full ${located ? "bg-[#2563eb]" : "animate-pulse bg-line"}`} />
                 {placeLabel}
                 {located?.source === "approx" && <span className="text-ink-2/70">· approximate</span>}
-                <span className="text-ink-2/70">· ranked by live votes</span>
+                <span className="text-ink-2/70">
+                  · {tab === "top" ? "ranked by live votes" : sortBy === "votes" ? "most voted first" : "closest first"}
+                </span>
                 {userCount != null && (
                   <span className="ml-auto font-medium text-ink" title="Everyone who has opened Caffeinate">
                     {userCount.toLocaleString()} users
@@ -1756,11 +1768,37 @@ export default function CafeApp() {
                         </div>
                       </button>
                     )}
-                    <p className="mb-1 font-mono text-xs text-ink-2">
-                      {openOnly
-                        ? `${openCount.toLocaleString()} open now · closest first`
-                        : `${nearby.length.toLocaleString()} cafes · closest first`}
-                    </p>
+                    <div className="mb-1 flex items-center justify-between gap-3 font-mono text-xs text-ink-2">
+                      <p>
+                        {openOnly
+                          ? `${openCount.toLocaleString()} open now`
+                          : `${nearby.length.toLocaleString()} cafes`}
+                      </p>
+                      <div role="group" aria-label="Sort cafes" className="flex shrink-0 gap-3">
+                        {(
+                          [
+                            ["distance", "Closest", "Closest first"],
+                            ["votes", "Most voted nearby", `Most voted within ${VOTED_WITHIN_KM} km first, then closest`],
+                          ] as const
+                        ).map(([key, label, hint]) => (
+                          <button
+                            key={key}
+                            aria-pressed={sortBy === key}
+                            title={hint}
+                            onClick={() => {
+                              setSortBy(key);
+                              setNearShown(NEAR_PAGE);
+                              listEl.current?.scrollTo({ top: 0 });
+                            }}
+                            className={`-my-3 py-3 underline-offset-4 transition ${
+                              sortBy === key ? "font-semibold text-ink underline" : "hover:text-ink"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <ul className="divide-y divide-line">
                       {rest.map(({ c, d, open }, i) => (
                         <Fragment key={c.id}>
