@@ -1630,7 +1630,13 @@ export default function CafeApp() {
                 />
               </div>
 
-              <div className={`-mx-5 mt-3 flex gap-1.5 overflow-x-auto px-5 pb-1 ${searchResults ? "hidden" : ""}`}>
+              {/* The row scrolls sideways. It fades out at the edge, so a chip cut off there reads as "more this
+                  way" rather than as a broken label; the extra padding lets the last chip scroll clear of the fade. */}
+              <div
+                className={`-mx-5 mt-3 flex gap-1.5 overflow-x-auto pb-1 pl-5 pr-12 [mask-image:linear-gradient(to_right,#000_calc(100%-3rem),transparent)] [scrollbar-width:none] ${
+                  searchResults ? "hidden" : ""
+                }`}
+              >
                 <button className="chip" aria-pressed={openOnly} onClick={() => setOpenOnly((v) => !v)}>
                   Open now
                 </button>
@@ -1651,7 +1657,7 @@ export default function CafeApp() {
 
               <div
                 role="tablist"
-                className={`mt-2 flex md:mt-4 gap-6 border-b border-line ${searchResults ? "hidden" : ""}`}
+                className={`-mt-1 flex md:mt-1 gap-6 border-b border-line ${searchResults ? "hidden" : ""}`}
               >
                 {(
                   [
@@ -1664,7 +1670,7 @@ export default function CafeApp() {
                     role="tab"
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
-                    className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold transition ${
+                    className={`-mb-px border-b-2 pb-2.5 pt-3 text-sm font-semibold transition ${
                       tab === key ? "border-ink text-ink" : "border-transparent text-ink-2 hover:text-ink"
                     }`}
                   >
@@ -2016,7 +2022,7 @@ function CafeDetail(props: {
         <button
           onClick={props.onClose}
           aria-label="Back to cafes"
-          className="grid h-9 w-9 place-items-center rounded-full bg-mist transition active:scale-95 md:hover:bg-line"
+          className="grid h-11 w-11 place-items-center rounded-full bg-mist transition active:scale-95 md:hover:bg-line"
         >
           <svg
             width="18"
@@ -2046,7 +2052,7 @@ function CafeDetail(props: {
           <StatusLine status={status} />
           {hourRules.length > 0 && (
             <details className="mt-1 text-sm text-ink-2">
-              <summary className="flex cursor-pointer select-none list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+              <summary className="-my-3 flex cursor-pointer select-none list-none items-center gap-1 py-3 [&::-webkit-details-marker]:hidden">
                 See hours
                 <svg
                   width="12"
@@ -2144,7 +2150,7 @@ function CafeDetail(props: {
           </button>
           <div className="pr-2 text-center">
             <div className="font-mono text-2xl font-bold text-red">{score?.votes ?? 0}</div>
-            <div className="text-[11px] text-ink-2">{score?.votes === 1 ? "vote" : "votes"}</div>
+            <div className="text-xs text-ink-2">{score?.votes === 1 ? "vote" : "votes"}</div>
           </div>
         </div>
         {props.authError && <p className="-mt-4 text-xs text-red">{props.authError}</p>}
@@ -2391,7 +2397,7 @@ function VideoCard({ video, onPlay }: { video: FoundVideo; onPlay: () => void })
             <path d="M8 5v14l11-7z" />
           </svg>
         </span>
-        <span className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[11px] font-semibold text-white">
+        <span className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-xs font-semibold text-white">
           <span className="truncate">@{video.author}</span>
           {video.duration && <span className="font-mono">{video.duration}</span>}
         </span>

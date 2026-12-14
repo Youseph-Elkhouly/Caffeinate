@@ -68,6 +68,15 @@ body {
   color: var(--ink);
   transition: background 120ms, border-color 120ms, color 120ms;
 }
+/* On a touch screen a chip is 44px tall, the size a thumb needs; with a mouse it stays compact. */
+@media (pointer: coarse) {
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 1rem;
+  }
+}
 .chip:hover {
   border-color: var(--ink-2);
 }
