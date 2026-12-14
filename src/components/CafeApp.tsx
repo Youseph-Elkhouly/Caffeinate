@@ -1315,6 +1315,54 @@ export default function CafeApp() {
         });
   }, [mapReady, cafes, cafeById, selectCafe, addCafes]);
 
+  // The open cafe is kept in the address (?cafe=<id>), so the browser's Back button closes the cafe instead of
+  // leaving the site, and the address can be copied or bookmarked. Opening a cafe from the list adds one history
+  // entry; going from cafe to cafe reuses it, so Back always lands on the list.
+  // True while the current history entry is one that opening a cafe added.
+  const cafeEntry = useRef(false);
+  // Set when the app itself steps back over that entry, so the popstate it causes isn't handled twice.
+  const steppingBack = useRef(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const inUrl = Number(url.searchParams.get("cafe")) || null;
+    // A shared link's ?cafe= is left alone until the map and cafes have loaded and it has been opened.
+    if (inUrl === selectedId || (inUrl && !openedShared.current)) return;
+    if (selectedId) {
+      url.searchParams.set("cafe", String(selectedId));
+      if (inUrl) window.history.replaceState(null, "", url);
+      else {
+        window.history.pushState(null, "", url);
+        cafeEntry.current = true;
+      }
+    } else if (cafeEntry.current) {
+      // Closed from inside the app: step back over the entry instead of piling a new one on top.
+      cafeEntry.current = false;
+      steppingBack.current = true;
+      window.history.back();
+    } else {
+      // Arrived on a shared link, so there is no list entry to step back to.
+      url.searchParams.delete("cafe");
+      window.history.replaceState(null, "", url);
+    }
+  }, [selectedId]);
+  useEffect(() => {
+    const onPop = () => {
+      if (steppingBack.current) {
+        steppingBack.current = false;
+        return;
+      }
+      const id = Number(new URLSearchParams(window.location.search).get("cafe")) || null;
+      cafeEntry.current = !!id;
+      if (id) selectCafe(id);
+      else {
+        setSelectedId(null);
+        setSheetUp(false);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [selectCafe]);
+
   const recentre = () => {
     if (userLoc)
       map.current?.flyTo({
